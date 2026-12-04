@@ -1,0 +1,101 @@
+import type { PicnicEdition } from '../types/picnic';
+import { computeEditionMetrics } from './calculations';
+
+function escapeCSV(val: string | number | undefined | null): string {
+  const str = String(val ?? '');
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function triggerDownload(content: string, filename: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function exportParticipantsCSV(edition: PicnicEdition) {
+  const header = [
+    'Key',
+    'Name',
+    'Phone',
+    'Seats',
+    'Status',
+    'Expected (INR)',
+    'Paid (INR)',
+    'Payment Method',
+    'Notes',
+  ];
+  const rows = edition.participants.map((p) => {
+    const expected = p.status === 'cancelled' ? 0 : p.headcount * edition.perHeadFee;
+    return [
+      p.key,
+      p.name,
+      p.phone || '',
+      p.headcount,
+      p.status,
+      expected,
+      p.paidAmount,
+      p.paymentMethod || '',
+      p.notes || '',
+    ]
+      .map(escapeCSV)
+      .join(',');
+  });
+  const csv = [header.join(','), ...rows].join('\n');
+  triggerDownload(csv, `${edition.keyPrefix.toLowerCase()}-collection.csv`, 'text/csv;charset=utf-8;');
+}
+
+export function exportExpensesCSV(edition: PicnicEdition) {
+  const metrics = computeEditionMetrics(edition);
+  const header = [
+    'Key',
+    'Title',
+    'Mode',
+    'Category',
+    'Unit Cost (INR)',
+    'Quantity',
+    'Per-Head Share (INR)',
+    'Line Total (INR)',
+    'Paid By',
+    'Notes',
+  ];
+  const rows = metrics.resolvedExpenses.map((e) =>
+    [
+      e.key,
+      e.title,
+      e.mode,
+      e.category,
+      e.mode === 'per_person' ? e.unitCost : '',
+      e.mode === 'per_person' ? e.computedQuantity : '',
+      Math.round(e.perHeadShare),
+      Math.round(e.computedTotal),
+      e.paidBy,
+      e.notes || '',
+    ]
+      .map(escapeCSV)
+      .join(',')
+  );
+  const summaryRows = [
+    '',
+    `Carry Forward,${edition.carryForwardAmount}`,
+    `Collected,${metrics.collected}`,
+    `Total Available Pool,${metrics.totalPool}`,
+    `Total Expenditure,${metrics.totalSpent}`,
+    `Net Balance,${metrics.netBalance}`,
+  ];
+  const csv = [header.join(','), ...rows, ...summaryRows].join('\n');
+  triggerDownload(csv, `${edition.keyPrefix.toLowerCase()}-expenditure.csv`, 'text/csv;charset=utf-8;');
+}
+
+export function exportEditionJSON(editions: PicnicEdition[]) {
+  const payload = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), editions }, null, 2);
+  triggerDownload(payload, `picnic-board-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+}

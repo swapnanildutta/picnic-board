@@ -1,0 +1,193 @@
+import type { ExpenseItem, Participant, PicnicEdition } from '../types/picnic';
+
+export interface ResolvedExpense extends ExpenseItem {
+  computedTotal: number;
+  computedQuantity: number;
+  perHeadShare: number;
+}
+
+export interface EditionMetrics {
+  activeHeadcount: number;
+  paidHeadcount: number;
+  paidEntriesCount: number;
+  carryForward: number;
+  collected: number;
+  totalPool: number;
+  projectedCollection: number;
+  projectedPool: number;
+  aggregatedTotal: number;
+  perPersonTotal: number;
+  totalSpent: number;
+  costPerHead: number;
+  netBalance: number;
+  projectedBalance: number;
+  resolvedExpenses: ResolvedExpense[];
+}
+
+/** Formats an integer or decimal rupee value in Indian Numbering System (en-IN). */
+export function formatINR(amount: number): string {
+  const val = Math.round(Number(amount) || 0);
+  const sign = val < 0 ? '-' : '';
+  return `${sign}₹${Math.abs(val).toLocaleString('en-IN')}`;
+}
+
+/** Formats a signed rupee delta (+₹1,100 / -₹500 / ₹0). */
+export function formatSignedINR(amount: number): string {
+  const val = Math.round(Number(amount) || 0);
+  const sign = val > 0 ? '+' : val < 0 ? '-' : '';
+  return `${sign}₹${Math.abs(val).toLocaleString('en-IN')}`;
+}
+
+/** Computes active headcount based on the edition's configured headcount basis. */
+export function getActiveHeadcount(edition: PicnicEdition): number {
+  return edition.participants
+    .filter((p) =>
+      edition.headcountBasis === 'paid_only'
+        ? p.status === 'paid'
+        : p.status === 'confirmed' || p.status === 'paid'
+    )
+    .reduce((sum, p) => sum + Math.max(1, p.headcount || 1), 0);
+}
+
+/** Computes all financial and headcount metrics for an annual picnic edition. */
+export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
+  const activeHeadcount = getActiveHeadcount(edition);
+
+  const paidParticipants = edition.participants.filter((p) => p.status === 'paid');
+  const paidEntriesCount = paidParticipants.length;
+  const paidHeadcount = paidParticipants.reduce(
+    (sum, p) => sum + Math.max(1, p.headcount || 1),
+    0
+  );
+
+  const carryForward = Number(edition.carryForwardAmount) || 0;
+
+  const collected = edition.participants
+    .filter((p) => p.status !== 'cancelled')
+    .reduce((sum, p) => sum + Math.max(0, Number(p.paidAmount) || 0), 0);
+
+  const totalPool = collected + carryForward;
+
+  const projectedCollection = edition.participants
+    .filter((p) => p.status === 'confirmed' || p.status === 'paid')
+    .reduce(
+      (sum, p) =>
+        sum + Math.max(1, p.headcount || 1) * Math.max(0, Number(edition.perHeadFee) || 0),
+      0
+    );
+
+  const projectedPool = projectedCollection + carryForward;
+
+  let aggregatedTotal = 0;
+  let perPersonTotal = 0;
+
+  const resolvedExpenses: ResolvedExpense[] = edition.expenses.map((exp) => {
+    if (exp.mode === 'aggregated') {
+      const total = Math.max(0, Number(exp.totalAmount) || 0);
+      aggregatedTotal += total;
+      const perHeadShare = activeHeadcount > 0 ? total / activeHeadcount : 0;
+      return {
+        ...exp,
+        computedTotal: total,
+        computedQuantity: activeHeadcount,
+        perHeadShare,
+      };
+    }
+
+    const unit = Math.max(0, Number(exp.unitCost) || 0);
+    const qty =
+      exp.quantityMode === 'custom'
+        ? Math.max(0, Number(exp.customQuantity) || 0)
+        : activeHeadcount;
+    const lineTotal = unit * qty;
+    perPersonTotal += lineTotal;
+
+    return {
+      ...exp,
+      computedTotal: lineTotal,
+      computedQuantity: qty,
+      perHeadShare: unit,
+    };
+  });
+
+  const totalSpent = aggregatedTotal + perPersonTotal;
+  const costPerHead = activeHeadcount > 0 ? totalSpent / activeHeadcount : 0;
+  const netBalance = totalPool - totalSpent;
+  const projectedBalance = projectedPool - totalSpent;
+
+  return {
+    activeHeadcount,
+    paidHeadcount,
+    paidEntriesCount,
+    carryForward,
+    collected,
+    totalPool,
+    projectedCollection,
+    projectedPool,
+    aggregatedTotal,
+    perPersonTotal,
+    totalSpent,
+    costPerHead,
+    netBalance,
+    projectedBalance,
+    resolvedExpenses,
+  };
+}
+
+/** Builds migrated participant records for a new annual edition, resetting status & payment. */
+export function buildMigratedParticipants(
+  sourceParticipants: Participant[],
+  newEditionId: string,
+  newKeyPrefix: string,
+  sourceYear: number,
+  selectedIds?: Set<string>
+): Participant[] {
+  const filtered = selectedIds
+    ? sourceParticipants.filter((p) => selectedIds.has(p.id))
+    : sourceParticipants;
+
+  return filtered.map((p, index) => {
+    const issueNumber = index + 1;
+    return {
+      id: crypto.randomUUID(),
+      editionId: newEditionId,
+      issueNumber,
+      key: `${newKeyPrefix}-${issueNumber}`,
+      name: p.name,
+      phone: p.phone || '',
+      headcount: Math.max(1, p.headcount || 1),
+      status: 'informed',
+      paidAmount: 0,
+      paymentMethod: '',
+      notes: '',
+      sortOrder: issueNumber,
+      logs: [
+        {
+          id: crypto.randomUUID(),
+          message: `Migrated automatically from ${sourceYear} as Informed`,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    };
+  });
+}
+
+/** Formats the Final Paid List into plain text for WhatsApp / gate check-in sharing. */
+export function formatFinalPaidListText(
+  edition: PicnicEdition,
+  options: { showSeats: boolean; showPhone: boolean }
+): string {
+  const paid = edition.participants.filter((p) => p.status === 'paid');
+  const totalSeats = paid.reduce((sum, p) => sum + Math.max(1, p.headcount || 1), 0);
+  const lines = paid.map((p, idx) => {
+    let line = `${idx + 1}. ${p.name}`;
+    if (options.showSeats && p.headcount > 1) {
+      line += ` (${p.headcount} seats)`;
+    }
+    if (options.showPhone && p.phone) {
+      line += ` - ${p.phone}`;
+    }
+    return line;
+  });
+  return `${edition.title} — Final Paid List (${totalSeats} seats)\n${lines.join('\n')}`;
+}
