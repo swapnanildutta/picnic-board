@@ -35,6 +35,7 @@ export interface Participant {
   name: string;
   phone?: string;
   headcount: number;
+  isVeg?: boolean;
   status: CollectionStatus;
   paidAmount: number;
   paymentMethod?: PaymentMethod | '';

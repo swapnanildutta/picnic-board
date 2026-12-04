@@ -239,6 +239,7 @@ export function App() {
                   participants={filteredParticipants}
                   canEdit={store.canEdit}
                   onStatusChange={store.updateParticipantStatus}
+                  onToggleVeg={store.toggleParticipantVeg}
                   onOpenParticipant={setDrawerParticipantId}
                   onRequestDeleteParticipant={(p) =>
                     setModal({ type: 'delete_person', participant: p })
@@ -252,6 +253,7 @@ export function App() {
                   participants={filteredParticipants}
                   canEdit={store.canEdit}
                   onStatusChange={store.updateParticipantStatus}
+                  onToggleVeg={store.toggleParticipantVeg}
                   onOpenParticipant={setDrawerParticipantId}
                   onRequestDeleteParticipant={(p) =>
                     setModal({ type: 'delete_person', participant: p })

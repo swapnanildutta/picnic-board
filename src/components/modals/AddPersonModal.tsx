@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CollectionStatus, STATUS_FLOW } from '../../types/picnic';
+import { VegToggleButton } from '../common/VegSymbol';
 import { ModalShell } from './ModalShell';
 
 interface AddPersonModalProps {
@@ -9,6 +10,7 @@ interface AddPersonModalProps {
     name: string;
     phone: string;
     headcount: number;
+    isVeg: boolean;
     status: CollectionStatus;
     notes: string;
   }) => void;
@@ -23,12 +25,13 @@ export function AddPersonModal({
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState<CollectionStatus>('informed');
   const [headcount, setHeadcount] = useState(1);
+  const [isVeg, setIsVeg] = useState(false);
   const [notes, setNotes] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onSubmit({ name, phone, headcount, status, notes });
+    onSubmit({ name, phone, headcount, isVeg, status, notes });
     onClose();
   };
 
@@ -83,6 +86,10 @@ export function AddPersonModal({
               className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
             />
           </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
+          <span className="text-[#5E6C84]">Meal Preference</span>
+          <VegToggleButton isVeg={isVeg} onToggle={() => setIsVeg((v) => !v)} />
         </div>
         <div>
           <label className="block text-[#5E6C84] mb-1">Notes (Optional)</label>

@@ -8,6 +8,7 @@ import {
   STATUS_FLOW,
 } from '../../types/picnic';
 import { formatINR } from '../../utils/calculations';
+import { VegSymbol, VegToggleButton } from '../common/VegSymbol';
 
 interface ParticipantDrawerProps {
   participant: Participant | null;
@@ -20,6 +21,7 @@ interface ParticipantDrawerProps {
       name: string;
       phone: string;
       headcount: number;
+      isVeg: boolean;
       status: CollectionStatus;
       paidAmount: number;
       paymentMethod: PaymentMethod | '';
@@ -40,6 +42,7 @@ export function ParticipantDrawer({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [headcount, setHeadcount] = useState(1);
+  const [isVeg, setIsVeg] = useState(false);
   const [status, setStatus] = useState<CollectionStatus>('informed');
   const [paidAmount, setPaidAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('');
@@ -50,6 +53,7 @@ export function ParticipantDrawer({
     setName(participant.name);
     setPhone(participant.phone || '');
     setHeadcount(participant.headcount);
+    setIsVeg(Boolean(participant.isVeg));
     setStatus(participant.status);
     setPaidAmount(participant.paidAmount);
     setPaymentMethod(participant.paymentMethod || '');
@@ -68,6 +72,7 @@ export function ParticipantDrawer({
       name: name.trim(),
       phone: phone.trim(),
       headcount: Math.max(1, headcount),
+      isVeg,
       status,
       paidAmount: Math.max(0, paidAmount),
       paymentMethod,
@@ -97,6 +102,7 @@ export function ParticipantDrawer({
               >
                 {statusMeta.label}
               </span>
+              {isVeg && <VegSymbol size="md" showLabel />}
             </div>
             <button
               type="button"
@@ -189,6 +195,20 @@ export function ParticipantDrawer({
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
                 className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 text-[#172B4D] tabular-nums"
+              />
+            </div>
+
+            <div className="col-span-2 flex items-center justify-between gap-2 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
+              <div>
+                <div className="font-medium text-[#172B4D]">Meal Preference</div>
+                <div className="text-[#5E6C84]">
+                  {isVeg ? 'Vegetarian meal marked' : 'Default (tap to mark as Veg)'}
+                </div>
+              </div>
+              <VegToggleButton
+                isVeg={isVeg}
+                disabled={!canEdit}
+                onToggle={() => setIsVeg((v) => !v)}
               />
             </div>
 

@@ -156,6 +156,7 @@ export function buildMigratedParticipants(
       name: p.name,
       phone: p.phone || '',
       headcount: Math.max(1, p.headcount || 1),
+      isVeg: Boolean(p.isVeg),
       status: 'informed',
       paidAmount: 0,
       paymentMethod: '',
@@ -181,6 +182,9 @@ export function formatFinalPaidListText(
   const totalSeats = paid.reduce((sum, p) => sum + Math.max(1, p.headcount || 1), 0);
   const lines = paid.map((p, idx) => {
     let line = `${idx + 1}. ${p.name}`;
+    if (p.isVeg) {
+      line += ' [Veg]';
+    }
     if (options.showSeats && p.headcount > 1) {
       line += ` (${p.headcount} seats)`;
     }

@@ -298,6 +298,7 @@ export function usePicnicStore() {
     name: string;
     phone?: string;
     headcount: number;
+    isVeg?: boolean;
     status: CollectionStatus;
     notes?: string;
   }) => {
@@ -316,6 +317,7 @@ export function usePicnicStore() {
       name: params.name.trim(),
       phone: params.phone?.trim() || '',
       headcount: Math.max(1, params.headcount),
+      isVeg: Boolean(params.isVeg),
       status: params.status,
       paidAmount,
       paymentMethod: params.status === 'paid' ? 'UPI' : '',
@@ -325,7 +327,7 @@ export function usePicnicStore() {
       logs: [
         {
           id: crypto.randomUUID(),
-          message: `Added as ${statusLabel}`,
+          message: `Added as ${statusLabel}${params.isVeg ? ' (Veg)' : ''}`,
           createdAt: new Date().toISOString(),
         },
       ],
@@ -337,7 +339,11 @@ export function usePicnicStore() {
       )
     );
     if (isSupabaseConfigured) {
-      await insertParticipantsInSupabase([newP]);
+      try {
+        await insertParticipantsInSupabase([newP]);
+      } catch (err) {
+        setSyncError(extractErrorMessage(err, 'Failed to save participant to Supabase'));
+      }
     }
   };
 
@@ -357,6 +363,7 @@ export function usePicnicStore() {
         name: name.trim(),
         phone: '',
         headcount: 1,
+        isVeg: false,
         status: 'informed',
         paidAmount: 0,
         paymentMethod: '',
@@ -372,7 +379,11 @@ export function usePicnicStore() {
       )
     );
     if (isSupabaseConfigured) {
-      await insertParticipantsInSupabase(created);
+      try {
+        await insertParticipantsInSupabase(created);
+      } catch (err) {
+        setSyncError(extractErrorMessage(err, 'Failed to save participants to Supabase'));
+      }
     }
   };
 
@@ -446,6 +457,7 @@ export function usePicnicStore() {
       name: string;
       phone: string;
       headcount: number;
+      isVeg: boolean;
       status: CollectionStatus;
       paidAmount: number;
       paymentMethod: PaymentMethod | '';
@@ -487,19 +499,65 @@ export function usePicnicStore() {
     );
 
     if (isSupabaseConfigured) {
-      await updateParticipantInSupabase(
-        participantId,
-        {
-          name: patch.name,
-          phone: patch.phone || null,
-          headcount: patch.headcount,
-          status: patch.status,
-          paid_amount: patch.paidAmount,
-          payment_method: (patch.paymentMethod || null) as PaymentMethod | null,
-          notes: patch.notes || null,
-        },
-        logMsg
-      );
+      try {
+        await updateParticipantInSupabase(
+          participantId,
+          {
+            name: patch.name,
+            phone: patch.phone || null,
+            headcount: patch.headcount,
+            is_veg: patch.isVeg,
+            status: patch.status,
+            paid_amount: patch.paidAmount,
+            payment_method: (patch.paymentMethod || null) as PaymentMethod | null,
+            notes: patch.notes || null,
+          },
+          logMsg
+        );
+      } catch (err) {
+        setSyncError(extractErrorMessage(err, 'Failed to update participant in Supabase'));
+      }
+    }
+  };
+
+  const toggleParticipantVeg = async (participantId: string) => {
+    if (!activeEdition || activeEdition.archived) return;
+    const target = activeEdition.participants.find((p) => p.id === participantId);
+    if (!target) return;
+
+    const nextVeg = !Boolean(target.isVeg);
+    const logMsg = nextVeg ? 'Marked as Veg' : 'Unmarked Veg preference';
+    const newLog = {
+      id: crypto.randomUUID(),
+      message: logMsg,
+      createdAt: new Date().toISOString(),
+    };
+
+    updateLocal((prev) =>
+      prev.map((ed) =>
+        ed.id !== activeEdition.id
+          ? ed
+          : {
+              ...ed,
+              participants: ed.participants.map((p) =>
+                p.id === participantId
+                  ? { ...p, isVeg: nextVeg, logs: [newLog, ...p.logs] }
+                  : p
+              ),
+            }
+      )
+    );
+
+    if (isSupabaseConfigured) {
+      try {
+        await updateParticipantInSupabase(
+          participantId,
+          { is_veg: nextVeg },
+          logMsg
+        );
+      } catch (err) {
+        setSyncError(extractErrorMessage(err, 'Failed to update Veg preference in Supabase'));
+      }
     }
   };
 
@@ -627,6 +685,7 @@ export function usePicnicStore() {
     bulkAddParticipants,
     updateParticipantStatus,
     updateParticipantDetails,
+    toggleParticipantVeg,
     deleteParticipant,
     addExpense,
     deleteExpense,

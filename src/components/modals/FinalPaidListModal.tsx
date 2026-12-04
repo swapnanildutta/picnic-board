@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { PicnicEdition } from '../../types/picnic';
 import { formatFinalPaidListText, formatINR } from '../../utils/calculations';
+import { VegSymbol } from '../common/VegSymbol';
 import { ModalShell } from './ModalShell';
 
 interface FinalPaidListModalProps {
@@ -17,6 +18,9 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
 
   const allPaid = edition.participants.filter((p) => p.status === 'paid');
   const totalSeats = allPaid.reduce((sum, p) => sum + p.headcount, 0);
+  const vegSeats = allPaid
+    .filter((p) => p.isVeg)
+    .reduce((sum, p) => sum + p.headcount, 0);
   const q = query.trim().toLowerCase();
   const filtered = allPaid.filter((p) => !q || p.name.toLowerCase().includes(q));
 
@@ -34,7 +38,7 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
   return (
     <ModalShell
       title={`Final Paid List — ${edition.title}`}
-      subtitle={`${allPaid.length} paid entries • ${totalSeats} total seats`}
+      subtitle={`${allPaid.length} paid entries • ${totalSeats} total seats • ${vegSeats} Veg seats`}
       onClose={onClose}
     >
       <div className="space-y-3 text-xs">
@@ -79,18 +83,19 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
                 key={p.id}
                 className="flex items-center justify-between gap-2 px-3 py-2"
               >
-                <div className="truncate">
-                  <span className="font-mono text-[#5E6C84] mr-1.5">
+                <div className="truncate flex items-center gap-1.5">
+                  <span className="font-mono text-[#5E6C84]">
                     {idx + 1}.
                   </span>
-                  <span className="font-semibold text-[#172B4D]">{p.name}</span>
+                  {p.isVeg && <VegSymbol size="sm" />}
+                  <span className="font-semibold text-[#172B4D] truncate">{p.name}</span>
                   {showSeats && p.headcount > 1 && (
-                    <span className="text-[#0052CC] ml-1">
+                    <span className="text-[#0052CC] shrink-0">
                       ({p.headcount} seats)
                     </span>
                   )}
                   {showPhone && p.phone && (
-                    <span className="text-[#5E6C84] ml-1.5">• {p.phone}</span>
+                    <span className="text-[#5E6C84] shrink-0">• {p.phone}</span>
                   )}
                 </div>
                 <span className="font-semibold tabular-nums text-emerald-700 shrink-0">

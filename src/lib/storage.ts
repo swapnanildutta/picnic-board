@@ -61,6 +61,7 @@ interface DbParticipantRow {
   name: string;
   phone: string | null;
   headcount: number;
+  is_veg?: boolean;
   status: CollectionStatus;
   paid_amount: number | string;
   payment_method: PaymentMethod | null;
@@ -153,6 +154,7 @@ export async function fetchEditionsFromSupabase(): Promise<PicnicEdition[]> {
         name: p.name,
         phone: p.phone || '',
         headcount: p.headcount,
+        isVeg: Boolean(p.is_veg),
         status: p.status,
         paidAmount: Number(p.paid_amount) || 0,
         paymentMethod: p.payment_method || '',
@@ -233,6 +235,7 @@ export async function createEditionInSupabase(edition: PicnicEdition, userId?: s
         name: p.name,
         phone: p.phone || null,
         headcount: p.headcount,
+        is_veg: Boolean(p.isVeg),
         status: p.status,
         paid_amount: p.paidAmount,
         payment_method: p.paymentMethod || null,
@@ -285,6 +288,7 @@ export async function insertParticipantsInSupabase(participants: Participant[]):
       name: p.name,
       phone: p.phone || null,
       headcount: p.headcount,
+      is_veg: Boolean(p.isVeg),
       status: p.status,
       paid_amount: p.paidAmount,
       payment_method: p.paymentMethod || null,
@@ -314,6 +318,7 @@ export async function updateParticipantInSupabase(
     name: string;
     phone: string | null;
     headcount: number;
+    is_veg: boolean;
     status: CollectionStatus;
     paid_amount: number;
     payment_method: PaymentMethod | null;

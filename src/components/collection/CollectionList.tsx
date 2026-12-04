@@ -7,12 +7,14 @@ import {
   STATUS_FLOW,
 } from '../../types/picnic';
 import { formatINR } from '../../utils/calculations';
+import { VegSymbol, VegToggleButton } from '../common/VegSymbol';
 
 interface CollectionListProps {
   edition: PicnicEdition;
   participants: Participant[];
   canEdit: boolean;
   onStatusChange: (participantId: string, status: CollectionStatus) => void;
+  onToggleVeg: (participantId: string) => void;
   onOpenParticipant: (participantId: string) => void;
   onRequestDeleteParticipant: (participant: Participant) => void;
   onOpenBulkAdd: () => void;
@@ -23,15 +25,19 @@ export function CollectionList({
   participants,
   canEdit,
   onStatusChange,
+  onToggleVeg,
   onOpenParticipant,
   onRequestDeleteParticipant,
   onOpenBulkAdd,
 }: CollectionListProps) {
-  const [statusFilter, setStatusFilter] = useState<'all' | CollectionStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'veg' | CollectionStatus>('all');
 
-  const filtered = participants.filter(
-    (p) => statusFilter === 'all' || p.status === statusFilter
-  );
+  const vegCount = participants.filter((p) => p.isVeg).length;
+  const filtered = participants.filter((p) => {
+    if (statusFilter === 'all') return true;
+    if (statusFilter === 'veg') return Boolean(p.isVeg);
+    return p.status === statusFilter;
+  });
 
   return (
     <div className="space-y-3">
@@ -65,6 +71,18 @@ export function CollectionList({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setStatusFilter('veg')}
+            className={`shrink-0 text-xs px-2.5 py-1.5 sm:py-1 rounded border cursor-pointer inline-flex items-center gap-1.5 ${
+              statusFilter === 'veg'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 font-semibold'
+                : 'bg-white border-[#DFE1E6] text-[#5E6C84]'
+            }`}
+          >
+            <VegSymbol size="sm" />
+            <span>Veg ({vegCount})</span>
+          </button>
         </div>
 
         <button
@@ -96,7 +114,10 @@ export function CollectionList({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="font-semibold text-xs text-[#172B4D]">{p.name}</div>
+                  <div className="font-semibold text-xs text-[#172B4D] flex items-center gap-1.5">
+                    {p.isVeg && <VegSymbol size="sm" />}
+                    <span>{p.name}</span>
+                  </div>
                   <div className="text-xs text-[#5E6C84] font-mono">
                     {p.key} • {p.headcount} seat{p.headcount > 1 ? 's' : ''}
                     {p.paymentMethod ? ` • ${p.paymentMethod}` : ''}
@@ -126,6 +147,12 @@ export function CollectionList({
                   {meta.label}
                 </span>
                 <div className="flex items-center gap-1.5">
+                  <VegToggleButton
+                    compact
+                    isVeg={Boolean(p.isVeg)}
+                    disabled={!canEdit}
+                    onToggle={() => onToggleVeg(p.id)}
+                  />
                   <select
                     disabled={!canEdit}
                     value={p.status}
@@ -163,6 +190,7 @@ export function CollectionList({
             <tr className="border-b border-[#DFE1E6] bg-[#FAFBFC] text-[#5E6C84]">
               <th className="py-2.5 px-3 font-semibold">Key</th>
               <th className="py-2.5 px-3 font-semibold">Name</th>
+              <th className="py-2.5 px-3 font-semibold">Meal</th>
               <th className="py-2.5 px-3 font-semibold">Seats</th>
               <th className="py-2.5 px-3 font-semibold">Status</th>
               <th className="py-2.5 px-3 font-semibold text-right">Expected (₹)</th>
@@ -175,7 +203,7 @@ export function CollectionList({
           <tbody className="divide-y divide-[#EBECF0]">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-[#5E6C84]">
+                <td colSpan={10} className="py-8 text-center text-[#5E6C84]">
                   No matching people found.
                 </td>
               </tr>
@@ -190,7 +218,20 @@ export function CollectionList({
                   className="hover:bg-[#F4F5F7] transition-colors cursor-pointer"
                 >
                   <td className="py-2 px-3 font-mono text-[#5E6C84]">{p.key}</td>
-                  <td className="py-2 px-3 font-medium text-[#172B4D]">{p.name}</td>
+                  <td className="py-2 px-3 font-medium text-[#172B4D]">
+                    <span className="inline-flex items-center gap-1.5">
+                      {p.isVeg && <VegSymbol size="sm" />}
+                      <span>{p.name}</span>
+                    </span>
+                  </td>
+                  <td className="py-2 px-3" onClick={(e) => e.stopPropagation()}>
+                    <VegToggleButton
+                      compact
+                      isVeg={Boolean(p.isVeg)}
+                      disabled={!canEdit}
+                      onToggle={() => onToggleVeg(p.id)}
+                    />
+                  </td>
                   <td className="py-2 px-3 tabular-nums">{p.headcount}</td>
                   <td className="py-2 px-3" onClick={(e) => e.stopPropagation()}>
                     <select

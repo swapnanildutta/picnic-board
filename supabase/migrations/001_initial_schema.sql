@@ -30,6 +30,7 @@ create table if not exists public.participants (
   name text not null,
   phone text,
   headcount integer not null default 1 check (headcount >= 1),
+  is_veg boolean not null default false,
   status text not null default 'informed'
     check (status in ('informed', 'tentative', 'confirmed', 'paid', 'cancelled')),
   paid_amount numeric(10, 2) not null default 0 check (paid_amount >= 0),

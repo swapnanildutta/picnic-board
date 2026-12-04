@@ -57,11 +57,12 @@ describe('Picnic Board calculations', () => {
     expect(migrated.every((p) => p.paidAmount === 0)).toBe(true);
   });
 
-  it('formats final paid list with only Paid members', () => {
+  it('formats final paid list with only Paid members and Veg tag', () => {
     const ed2026 = createSeedEditions()[0];
     const txt = formatFinalPaidListText(ed2026, { showSeats: true, showPhone: false });
     expect(txt).toContain('Annual Picnic 2026 — Final Paid List (6 seats)');
     expect(txt).toContain('1. Aarav Sharma');
+    expect(txt).toContain('2. Priya Nair [Veg]');
     expect(txt).toContain('3. Rohan & Family (2 seats)');
     expect(txt).not.toContain('Ananya Verma');
     expect(txt).not.toContain('Ishita Bose');

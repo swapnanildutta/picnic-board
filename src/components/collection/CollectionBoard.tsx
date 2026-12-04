@@ -18,12 +18,14 @@ import {
   StatusMeta,
 } from '../../types/picnic';
 import { formatINR } from '../../utils/calculations';
+import { VegSymbol, VegToggleButton } from '../common/VegSymbol';
 
 interface CollectionBoardProps {
   edition: PicnicEdition;
   participants: Participant[];
   canEdit: boolean;
   onStatusChange: (participantId: string, status: CollectionStatus) => void;
+  onToggleVeg: (participantId: string) => void;
   onOpenParticipant: (participantId: string) => void;
   onRequestDeleteParticipant: (participant: Participant) => void;
 }
@@ -34,6 +36,7 @@ interface CardProps {
   canEdit: boolean;
   draggableEnabled: boolean;
   onStatusChange: (participantId: string, status: CollectionStatus) => void;
+  onToggleVeg: (participantId: string) => void;
   onOpen: () => void;
   onDelete: () => void;
 }
@@ -44,6 +47,7 @@ function ParticipantCard({
   canEdit,
   draggableEnabled,
   onStatusChange,
+  onToggleVeg,
   onOpen,
   onDelete,
 }: CardProps) {
@@ -75,8 +79,9 @@ function ParticipantCard({
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="font-medium text-xs text-[#172B4D] leading-snug">
-          {participant.name}
+        <div className="font-medium text-xs text-[#172B4D] leading-snug flex items-center gap-1.5 flex-wrap">
+          {participant.isVeg && <VegSymbol size="sm" />}
+          <span>{participant.name}</span>
         </div>
         <div
           className="flex items-center gap-1 shrink-0"
@@ -131,6 +136,7 @@ function ParticipantCard({
       </div>
 
       <div
+        className="flex items-center gap-1.5"
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
@@ -140,7 +146,7 @@ function ParticipantCard({
           onChange={(e) =>
             onStatusChange(participant.id, e.target.value as CollectionStatus)
           }
-          className="w-full text-xs bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2 py-2 md:py-1 text-[#172B4D] disabled:opacity-60"
+          className="flex-1 min-w-0 text-xs bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2 py-2 md:py-1 text-[#172B4D] disabled:opacity-60"
         >
           {STATUS_FLOW.map((s) => (
             <option key={s.id} value={s.id}>
@@ -148,6 +154,12 @@ function ParticipantCard({
             </option>
           ))}
         </select>
+        <VegToggleButton
+          compact
+          isVeg={Boolean(participant.isVeg)}
+          disabled={!canEdit}
+          onToggle={() => onToggleVeg(participant.id)}
+        />
       </div>
     </div>
   );
@@ -160,6 +172,7 @@ function DroppableColumn({
   canEdit,
   draggableEnabled,
   onStatusChange,
+  onToggleVeg,
   onOpenParticipant,
   onRequestDeleteParticipant,
 }: {
@@ -169,6 +182,7 @@ function DroppableColumn({
   canEdit: boolean;
   draggableEnabled: boolean;
   onStatusChange: (participantId: string, status: CollectionStatus) => void;
+  onToggleVeg: (participantId: string) => void;
   onOpenParticipant: (participantId: string) => void;
   onRequestDeleteParticipant: (participant: Participant) => void;
 }) {
@@ -217,6 +231,7 @@ function DroppableColumn({
             canEdit={canEdit}
             draggableEnabled={draggableEnabled}
             onStatusChange={onStatusChange}
+            onToggleVeg={onToggleVeg}
             onOpen={() => onOpenParticipant(p.id)}
             onDelete={() => onRequestDeleteParticipant(p)}
           />
@@ -231,6 +246,7 @@ export function CollectionBoard({
   participants,
   canEdit,
   onStatusChange,
+  onToggleVeg,
   onOpenParticipant,
   onRequestDeleteParticipant,
 }: CollectionBoardProps) {
@@ -288,6 +304,7 @@ export function CollectionBoard({
             canEdit={canEdit}
             draggableEnabled={false}
             onStatusChange={onStatusChange}
+            onToggleVeg={onToggleVeg}
             onOpenParticipant={onOpenParticipant}
             onRequestDeleteParticipant={onRequestDeleteParticipant}
           />
@@ -307,6 +324,7 @@ export function CollectionBoard({
                 canEdit={canEdit}
                 draggableEnabled={true}
                 onStatusChange={onStatusChange}
+                onToggleVeg={onToggleVeg}
                 onOpenParticipant={onOpenParticipant}
                 onRequestDeleteParticipant={onRequestDeleteParticipant}
               />

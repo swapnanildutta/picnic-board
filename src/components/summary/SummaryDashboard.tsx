@@ -1,5 +1,6 @@
 import { PicnicEdition, STATUS_FLOW } from '../../types/picnic';
 import { EditionMetrics, formatINR, formatSignedINR } from '../../utils/calculations';
+import { VegSymbol } from '../common/VegSymbol';
 
 interface SummaryDashboardProps {
   edition: PicnicEdition;
@@ -26,6 +27,9 @@ export function SummaryDashboard({
 
   const feeDiff = edition.perHeadFee - metrics.costPerHead;
   const paidParticipants = edition.participants.filter((p) => p.status === 'paid');
+  const paidVegSeats = paidParticipants
+    .filter((p) => p.isVeg)
+    .reduce((sum, p) => sum + p.headcount, 0);
 
   return (
     <div className="space-y-4">
@@ -221,7 +225,8 @@ export function SummaryDashboard({
               Final Paid List (Confirmed Paid Only)
             </div>
             <div className="text-xs text-[#5E6C84]">
-              {paidParticipants.length} paid entries • {metrics.paidHeadcount} total seats
+              {paidParticipants.length} paid entries • {metrics.paidHeadcount} total seats •{' '}
+              {paidVegSeats} Veg seats
             </div>
           </div>
           <button
@@ -242,9 +247,10 @@ export function SummaryDashboard({
                 key={p.id}
                 className="flex items-center justify-between gap-2 px-2.5 py-2 rounded bg-[#FAFBFC] border border-[#DFE1E6]"
               >
-                <span className="truncate">
-                  <span className="font-mono text-[#5E6C84] mr-1.5">{i + 1}.</span>
-                  <span className="font-medium text-[#172B4D]">{p.name}</span>
+                <span className="truncate flex items-center gap-1.5">
+                  <span className="font-mono text-[#5E6C84]">{i + 1}.</span>
+                  {p.isVeg && <VegSymbol size="sm" />}
+                  <span className="font-medium text-[#172B4D] truncate">{p.name}</span>
                 </span>
                 {p.headcount > 1 ? (
                   <span className="text-xs px-1.5 py-0.5 rounded bg-blue-50 text-[#0052CC] border border-blue-200 shrink-0">
