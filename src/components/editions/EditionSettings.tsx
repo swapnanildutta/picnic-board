@@ -4,6 +4,7 @@ import { formatINR, formatSignedINR } from '../../utils/calculations';
 interface EditionSettingsProps {
   edition: PicnicEdition;
   mode: 'supabase' | 'local';
+  authEnabled: boolean;
   hasAuthSession: boolean;
   onEditFee: () => void;
   onEditCarryForward: () => void;
@@ -16,6 +17,7 @@ interface EditionSettingsProps {
 export function EditionSettings({
   edition,
   mode,
+  authEnabled,
   hasAuthSession,
   onEditFee,
   onEditCarryForward,
@@ -24,7 +26,7 @@ export function EditionSettings({
   onResetDemoData,
   onSeedSupabase,
 }: EditionSettingsProps) {
-  const canToggleFlags = mode === 'local' || hasAuthSession;
+  const canToggleFlags = mode === 'local' || !authEnabled || hasAuthSession;
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -116,7 +118,7 @@ export function EditionSettings({
           />
         </label>
 
-        {mode === 'supabase' && (
+        {mode === 'supabase' && authEnabled && (
           <label className="flex items-center justify-between gap-3 py-2 cursor-pointer">
             <div>
               <div className="font-medium text-[#172B4D]">
@@ -135,6 +137,12 @@ export function EditionSettings({
             />
           </label>
         )}
+
+        {mode === 'supabase' && !authEnabled && (
+          <div className="py-2 text-[#5E6C84]">
+            Sign-in is currently disabled — anyone with the site URL can view and edit sheets.
+          </div>
+        )}
       </div>
 
       <div className="bg-white border border-[#DFE1E6] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -151,7 +159,7 @@ export function EditionSettings({
         {mode === 'supabase' ? (
           <button
             type="button"
-            disabled={!hasAuthSession}
+            disabled={authEnabled && !hasAuthSession}
             onClick={onSeedSupabase}
             className="px-3 py-1.5 rounded border border-[#DFE1E6] bg-[#FAFBFC] hover:bg-[#EBECF0] disabled:opacity-50 cursor-pointer"
           >

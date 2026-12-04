@@ -27,6 +27,7 @@ interface TopBarProps {
   onPrimaryAdd: () => void;
   canEdit: boolean;
   mode: 'supabase' | 'local';
+  authEnabled: boolean;
   userEmail?: string;
   onOpenAuth: () => void;
   onSignOut: () => void;
@@ -44,6 +45,7 @@ export function TopBar({
   onPrimaryAdd,
   canEdit,
   mode,
+  authEnabled,
   userEmail,
   onOpenAuth,
   onSignOut,
@@ -118,7 +120,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenNewYear}
-            disabled={mode === 'supabase' && !userEmail}
+            disabled={authEnabled && mode === 'supabase' && !userEmail}
             className="text-xs font-medium px-2.5 py-1.5 rounded border border-[#DFE1E6] bg-white hover:bg-[#EBECF0] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
           >
             + New Year
@@ -199,7 +201,7 @@ export function TopBar({
             </div>
           )}
 
-          {mode === 'supabase' && (
+          {authEnabled && mode === 'supabase' && (
             userEmail ? (
               <button
                 type="button"

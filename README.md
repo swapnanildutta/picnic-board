@@ -24,8 +24,9 @@ Without `.env` configured, the app runs in **Local Mode** (persisting to `localS
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor** and run [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql).
-3. Copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-4. Create an organizer account via the **Sign In → Sign Up** modal in the app, then click **Load Sample Sheets to Supabase** in **Edition Settings** (or create a fresh sheet).
+3. Since sign-in is currently disabled, also run [`supabase/migrations/002_disable_auth_open_access.sql`](./supabase/migrations/002_disable_auth_open_access.sql) so the frontend can read and edit directly without login.
+4. Copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+5. Open **Edition Settings → Load Sample Sheets to Supabase** (or create a fresh sheet).
 
 ## Free Static Hosting
 

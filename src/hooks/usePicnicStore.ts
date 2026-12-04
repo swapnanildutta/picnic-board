@@ -96,7 +96,12 @@ export function usePicnicStore() {
     [activeEdition]
   );
 
-  const canEdit = Boolean(activeEdition && !activeEdition.archived && (mode === 'local' || session));
+  const authEnabled = false;
+  const canEdit = Boolean(
+    activeEdition &&
+      !activeEdition.archived &&
+      (!authEnabled || mode === 'local' || session)
+  );
 
   // --- Auth Actions ---
   const signInWithPassword = async (email: string, password: string) => {
@@ -555,10 +560,10 @@ export function usePicnicStore() {
 
   // --- Backup / Demo Helpers ---
   const seedInitialSupabaseData = async () => {
-    if (!isSupabaseConfigured || !session) return;
+    if (!isSupabaseConfigured || (authEnabled && !session)) return;
     const seed = createSeedEditions();
     for (const ed of seed) {
-      await createEditionInSupabase(ed, session.user.id);
+      await createEditionInSupabase(ed, session?.user?.id);
       for (const exp of ed.expenses) {
         await insertExpenseInSupabase(exp);
       }
@@ -581,6 +586,7 @@ export function usePicnicStore() {
 
   return {
     mode,
+    authEnabled,
     loading,
     syncError,
     session,

@@ -102,6 +102,7 @@ export function App() {
         onPrimaryAdd={handlePrimaryAdd}
         canEdit={store.canEdit}
         mode={store.mode}
+        authEnabled={store.authEnabled}
         userEmail={store.session?.user?.email}
         onOpenAuth={() => setModal({ type: 'auth' })}
         onSignOut={store.signOut}
@@ -117,7 +118,7 @@ export function App() {
         </div>
       )}
 
-      {store.mode === 'supabase' && !store.session && (
+      {store.authEnabled && store.mode === 'supabase' && !store.session && (
         <div className="bg-blue-50 border-b border-blue-200 px-3 sm:px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 text-[#0747A6]">
           <span>
             Viewing in read-only mode. Sign in as an organizer to edit or create sheets.
@@ -162,13 +163,13 @@ export function App() {
               <div className="flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
-                  disabled={store.mode === 'supabase' && !store.session}
+                  disabled={store.authEnabled && store.mode === 'supabase' && !store.session}
                   onClick={() => setModal({ type: 'new_edition' })}
                   className="text-xs font-semibold px-4 py-2 rounded bg-[#0052CC] text-white hover:bg-[#0747A6] disabled:opacity-50 cursor-pointer"
                 >
                   + Create First Year Sheet
                 </button>
-                {store.mode === 'supabase' && store.session && (
+                {store.mode === 'supabase' && (!store.authEnabled || store.session) && (
                   <button
                     type="button"
                     onClick={store.seedInitialSupabaseData}
@@ -288,6 +289,7 @@ export function App() {
                 <EditionSettings
                   edition={edition}
                   mode={store.mode}
+                  authEnabled={store.authEnabled}
                   hasAuthSession={Boolean(store.session)}
                   onEditFee={() => setModal({ type: 'edit_fee' })}
                   onEditCarryForward={() => setModal({ type: 'edit_carry_forward' })}
@@ -391,7 +393,7 @@ export function App() {
         />
       )}
 
-      {modal?.type === 'auth' && (
+      {store.authEnabled && modal?.type === 'auth' && (
         <AuthModal
           onClose={() => setModal(null)}
           onSignInPassword={store.signInWithPassword}
