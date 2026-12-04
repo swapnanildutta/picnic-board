@@ -18,7 +18,7 @@ import {
   StatusMeta,
 } from '../../types/picnic';
 import { formatINR } from '../../utils/calculations';
-import { VegSymbol, VegToggleButton } from '../common/VegSymbol';
+import { MealLogoButton, VegToggleButton } from '../common/VegSymbol';
 
 interface CollectionBoardProps {
   edition: PicnicEdition;
@@ -80,7 +80,11 @@ function ParticipantCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="font-medium text-xs text-[#172B4D] leading-snug flex items-center gap-1.5 flex-wrap">
-          {participant.isVeg && <VegSymbol size="sm" />}
+          <MealLogoButton
+            isVeg={Boolean(participant.isVeg)}
+            disabled={!canEdit}
+            onToggle={() => onToggleVeg(participant.id)}
+          />
           <span>{participant.name}</span>
         </div>
         <div

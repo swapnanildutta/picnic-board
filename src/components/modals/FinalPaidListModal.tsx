@@ -87,7 +87,7 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
                   <span className="font-mono text-[#5E6C84]">
                     {idx + 1}.
                   </span>
-                  {p.isVeg && <VegSymbol size="sm" />}
+                  <VegSymbol isVeg={Boolean(p.isVeg)} size="sm" />
                   <span className="font-semibold text-[#172B4D] truncate">{p.name}</span>
                   {showSeats && p.headcount > 1 && (
                     <span className="text-[#0052CC] shrink-0">

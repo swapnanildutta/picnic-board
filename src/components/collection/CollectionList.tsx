@@ -7,7 +7,7 @@ import {
   STATUS_FLOW,
 } from '../../types/picnic';
 import { formatINR } from '../../utils/calculations';
-import { VegSymbol, VegToggleButton } from '../common/VegSymbol';
+import { MealLogoButton, VegSymbol, VegToggleButton } from '../common/VegSymbol';
 
 interface CollectionListProps {
   edition: PicnicEdition;
@@ -30,12 +30,14 @@ export function CollectionList({
   onRequestDeleteParticipant,
   onOpenBulkAdd,
 }: CollectionListProps) {
-  const [statusFilter, setStatusFilter] = useState<'all' | 'veg' | CollectionStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'veg' | 'non_veg' | CollectionStatus>('all');
 
   const vegCount = participants.filter((p) => p.isVeg).length;
+  const nonVegCount = participants.length - vegCount;
   const filtered = participants.filter((p) => {
     if (statusFilter === 'all') return true;
     if (statusFilter === 'veg') return Boolean(p.isVeg);
+    if (statusFilter === 'non_veg') return !p.isVeg;
     return p.status === statusFilter;
   });
 
@@ -80,8 +82,20 @@ export function CollectionList({
                 : 'bg-white border-[#DFE1E6] text-[#5E6C84]'
             }`}
           >
-            <VegSymbol size="sm" />
+            <VegSymbol isVeg={true} size="sm" />
             <span>Veg ({vegCount})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('non_veg')}
+            className={`shrink-0 text-xs px-2.5 py-1.5 sm:py-1 rounded border cursor-pointer inline-flex items-center gap-1.5 ${
+              statusFilter === 'non_veg'
+                ? 'bg-rose-50 text-rose-800 border-rose-300 font-semibold'
+                : 'bg-white border-[#DFE1E6] text-[#5E6C84]'
+            }`}
+          >
+            <VegSymbol isVeg={false} size="sm" />
+            <span>Non-Veg ({nonVegCount})</span>
           </button>
         </div>
 
@@ -115,7 +129,11 @@ export function CollectionList({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold text-xs text-[#172B4D] flex items-center gap-1.5">
-                    {p.isVeg && <VegSymbol size="sm" />}
+                    <MealLogoButton
+                      isVeg={Boolean(p.isVeg)}
+                      disabled={!canEdit}
+                      onToggle={() => onToggleVeg(p.id)}
+                    />
                     <span>{p.name}</span>
                   </div>
                   <div className="text-xs text-[#5E6C84] font-mono">
@@ -220,7 +238,11 @@ export function CollectionList({
                   <td className="py-2 px-3 font-mono text-[#5E6C84]">{p.key}</td>
                   <td className="py-2 px-3 font-medium text-[#172B4D]">
                     <span className="inline-flex items-center gap-1.5">
-                      {p.isVeg && <VegSymbol size="sm" />}
+                      <MealLogoButton
+                        isVeg={Boolean(p.isVeg)}
+                        disabled={!canEdit}
+                        onToggle={() => onToggleVeg(p.id)}
+                      />
                       <span>{p.name}</span>
                     </span>
                   </td>

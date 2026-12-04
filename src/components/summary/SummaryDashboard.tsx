@@ -249,7 +249,7 @@ export function SummaryDashboard({
               >
                 <span className="truncate flex items-center gap-1.5">
                   <span className="font-mono text-[#5E6C84]">{i + 1}.</span>
-                  {p.isVeg && <VegSymbol size="sm" />}
+                  <VegSymbol isVeg={Boolean(p.isVeg)} size="sm" />
                   <span className="font-medium text-[#172B4D] truncate">{p.name}</span>
                 </span>
                 {p.headcount > 1 ? (

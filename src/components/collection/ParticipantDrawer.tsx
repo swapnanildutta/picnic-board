@@ -102,7 +102,7 @@ export function ParticipantDrawer({
               >
                 {statusMeta.label}
               </span>
-              {isVeg && <VegSymbol size="md" showLabel />}
+              <VegSymbol isVeg={isVeg} size="md" showLabel />
             </div>
             <button
               type="button"
@@ -202,7 +202,9 @@ export function ParticipantDrawer({
               <div>
                 <div className="font-medium text-[#172B4D]">Meal Preference</div>
                 <div className="text-[#5E6C84]">
-                  {isVeg ? 'Vegetarian meal marked' : 'Default (tap to mark as Veg)'}
+                  {isVeg
+                    ? 'Veg selected (click button to switch to Non-Veg)'
+                    : 'Non-Veg by default (click button to switch to Veg)'}
                 </div>
               </div>
               <VegToggleButton
