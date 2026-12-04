@@ -2,6 +2,9 @@
 -- Run this in your Supabase Dashboard -> SQL Editor if sign-in is disabled in the frontend.
 -- Note: Anyone with the site URL and anon key can read and edit sheets while these policies are active.
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.editions, public.participants, public.expenses, public.participant_logs to anon, authenticated;
+
 drop policy if exists "Open access on editions" on public.editions;
 create policy "Open access on editions"
   on public.editions for all

@@ -27,7 +27,20 @@ import {
 import { buildMigratedParticipants, computeEditionMetrics, formatINR } from '../utils/calculations';
 import { createSeedEditions } from '../utils/seedData';
 
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    const obj = err as { message?: unknown; code?: unknown; hint?: unknown };
+    const msg = typeof obj.message === 'string' && obj.message ? obj.message : fallback;
+    const code = typeof obj.code === 'string' && obj.code ? ` (${obj.code})` : '';
+    const hint = typeof obj.hint === 'string' && obj.hint ? ` — ${obj.hint}` : '';
+    return `${msg}${code}${hint}`;
+  }
+  return fallback;
+}
+
 export function usePicnicStore() {
+  const authEnabled = false;
   const [editions, setEditions] = useState<PicnicEdition[]>(() =>
     isSupabaseConfigured ? [] : loadLocalEditions()
   );
@@ -47,7 +60,7 @@ export function usePicnicStore() {
       setEditions(data);
       setActiveEditionId((prev) => (data.some((e) => e.id === prev) ? prev : data[0]?.id || ''));
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'Failed to load data from Supabase');
+      setSyncError(extractErrorMessage(err, 'Failed to load data from Supabase'));
     } finally {
       setLoading(false);
     }
@@ -58,6 +71,11 @@ export function usePicnicStore() {
       const local = loadLocalEditions();
       setEditions(local);
       setActiveEditionId((prev) => prev || local[0]?.id || '');
+      return;
+    }
+
+    if (!authEnabled) {
+      refreshSupabase();
       return;
     }
 
@@ -74,7 +92,7 @@ export function usePicnicStore() {
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [refreshSupabase]);
+  }, [authEnabled, refreshSupabase]);
 
   const updateLocal = useCallback((updater: (prev: PicnicEdition[]) => PicnicEdition[]) => {
     setEditions((prev) => {
@@ -96,7 +114,6 @@ export function usePicnicStore() {
     [activeEdition]
   );
 
-  const authEnabled = false;
   const canEdit = Boolean(
     activeEdition &&
       !activeEdition.archived &&
