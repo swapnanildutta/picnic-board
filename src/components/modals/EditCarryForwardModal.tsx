@@ -62,7 +62,7 @@ export function EditCarryForwardModal({
           </label>
           <input
             type="number"
-            step={50}
+            step="any"
             autoFocus
             value={amount}
             onChange={(e) => setAmount(Number(e.target.value) || 0)}

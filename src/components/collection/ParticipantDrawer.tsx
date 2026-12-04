@@ -184,7 +184,7 @@ export function ParticipantDrawer({
               <input
                 type="number"
                 min={0}
-                step={50}
+                step="any"
                 disabled={!canEdit}
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}

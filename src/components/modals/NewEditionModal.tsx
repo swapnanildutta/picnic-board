@@ -107,7 +107,7 @@ export function NewEditionModal({
             <input
               type="number"
               min={0}
-              step={50}
+              step="any"
               value={perHeadFee}
               onChange={(e) => setPerHeadFee(Math.max(0, Number(e.target.value) || 0))}
               className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
@@ -174,7 +174,7 @@ export function NewEditionModal({
                 </label>
                 <input
                   type="number"
-                  step={50}
+                  step="any"
                   value={carryForwardAmount}
                   onChange={(e) => setCarryForwardAmount(Number(e.target.value) || 0)}
                   className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"

@@ -42,7 +42,7 @@ export function EditFeeModal({ edition, onClose, onSave }: EditFeeModalProps) {
           <input
             type="number"
             min={0}
-            step={50}
+            step="any"
             autoFocus
             value={perHeadFee}
             onChange={(e) => setPerHeadFee(Math.max(0, Number(e.target.value) || 0))}
