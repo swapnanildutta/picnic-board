@@ -212,11 +212,9 @@ export function App() {
                   <div className="flex items-center gap-1.5 text-xs bg-white border border-[#DFE1E6] rounded px-2.5 py-1">
                     <span className="text-[#5E6C84]">Active:</span>
                     <span className="font-semibold tabular-nums">
-                      {metrics.activeHeadcount} (
-                      {edition.headcountBasis === 'paid_only'
-                        ? 'Paid only'
-                        : 'Confirmed + Paid'}
-                      )
+                      {metrics.confirmedAndPaidHeadcount} Confirmed -{' '}
+                      {metrics.confirmedDueHeadcount} Due to Pay -{' '}
+                      {metrics.paidHeadcount} Paid
                     </span>
                   </div>
 

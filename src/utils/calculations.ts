@@ -8,6 +8,8 @@ export interface ResolvedExpense extends ExpenseItem {
 
 export interface EditionMetrics {
   activeHeadcount: number;
+  confirmedDueHeadcount: number;
+  confirmedAndPaidHeadcount: number;
   paidHeadcount: number;
   paidEntriesCount: number;
   carryForward: number;
@@ -59,6 +61,12 @@ export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
     (sum, p) => sum + Math.max(1, p.headcount || 1),
     0
   );
+
+  const confirmedDueHeadcount = edition.participants
+    .filter((p) => p.status === 'confirmed')
+    .reduce((sum, p) => sum + Math.max(1, p.headcount || 1), 0);
+
+  const confirmedAndPaidHeadcount = confirmedDueHeadcount + paidHeadcount;
 
   const carryForward = Number(edition.carryForwardAmount) || 0;
 
@@ -117,6 +125,8 @@ export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
 
   return {
     activeHeadcount,
+    confirmedDueHeadcount,
+    confirmedAndPaidHeadcount,
     paidHeadcount,
     paidEntriesCount,
     carryForward,

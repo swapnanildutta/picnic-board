@@ -22,8 +22,10 @@ describe('Picnic Board calculations', () => {
     const metrics = computeEditionMetrics(ed2026);
 
     // Paid: Aarav(1) + Priya(1) + Rohan(2) + Sneha(1) + Vikram(1) = 6
-    // Confirmed: Ananya(1) + Karthik(1) + Meera(1) = 3 => Active = 9
+    // Confirmed (Due to Pay): Ananya(1) + Karthik(1) + Meera(1) = 3 => Active = 9
     expect(metrics.paidHeadcount).toBe(6);
+    expect(metrics.confirmedDueHeadcount).toBe(3);
+    expect(metrics.confirmedAndPaidHeadcount).toBe(9);
     expect(metrics.activeHeadcount).toBe(9);
 
     // Collected: 1500+1500+3000+1500+1500+500 = 9500
