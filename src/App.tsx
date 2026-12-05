@@ -13,19 +13,21 @@ import { AuthModal } from './components/modals/AuthModal';
 import { BulkAddModal } from './components/modals/BulkAddModal';
 import { DeletePersonModal } from './components/modals/DeletePersonModal';
 import { EditCarryForwardModal } from './components/modals/EditCarryForwardModal';
+import { EditExpenseAdvanceModal } from './components/modals/EditExpenseAdvanceModal';
 import { EditFeeModal } from './components/modals/EditFeeModal';
 import { FinalPaidListModal } from './components/modals/FinalPaidListModal';
 import { NewEditionModal } from './components/modals/NewEditionModal';
 import { SummaryDashboard } from './components/summary/SummaryDashboard';
 import { usePicnicStore } from './hooks/usePicnicStore';
 import { ActiveTab, Participant } from './types/picnic';
-import { formatINR } from './utils/calculations';
+import { ResolvedExpense, formatINR } from './utils/calculations';
 
 type ModalState =
   | null
   | { type: 'add_person' }
   | { type: 'bulk_add' }
   | { type: 'add_expense' }
+  | { type: 'edit_expense_advance'; expense: ResolvedExpense }
   | { type: 'new_edition' }
   | { type: 'edit_fee' }
   | { type: 'edit_carry_forward' }
@@ -270,6 +272,9 @@ export function App() {
                   onChangeHeadcountBasis={(basis) =>
                     store.updateHeadcountBasis(edition.id, basis)
                   }
+                  onEditExpenseAdvance={(expense) =>
+                    setModal({ type: 'edit_expense_advance', expense })
+                  }
                   onDeleteExpense={store.deleteExpense}
                 />
               )}
@@ -342,10 +347,19 @@ export function App() {
       {modal?.type === 'add_expense' && edition && (
         <AddExpenseModal
           editionTitle={edition.title}
+          activeHeadcount={metrics?.activeHeadcount ?? 0}
           onClose={() => setModal(null)}
           onSubmit={(data) =>
             store.addExpense({ editionId: edition.id, ...data })
           }
+        />
+      )}
+
+      {modal?.type === 'edit_expense_advance' && edition && (
+        <EditExpenseAdvanceModal
+          expense={modal.expense}
+          onClose={() => setModal(null)}
+          onSave={store.updateExpenseAdvance}
         />
       )}
 

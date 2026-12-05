@@ -57,6 +57,7 @@ export interface ExpenseItem {
   unitCost: number; // Used when mode === 'per_person'
   quantityMode: 'auto_active' | 'custom';
   customQuantity: number;
+  advancePaid?: number;
   paidBy: string;
   expenseDate?: string;
   notes?: string;

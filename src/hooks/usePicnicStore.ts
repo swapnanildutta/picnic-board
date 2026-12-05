@@ -11,6 +11,7 @@ import {
   loadLocalEditions,
   saveLocalEditions,
   updateEditionInSupabase,
+  updateExpenseInSupabase,
   updateParticipantInSupabase,
 } from '../lib/storage';
 import {
@@ -588,6 +589,7 @@ export function usePicnicStore() {
     unitCost: number;
     quantityMode: 'auto_active' | 'custom';
     customQuantity: number;
+    advancePaid: number;
     paidBy: string;
     notes?: string;
   }) => {
@@ -607,6 +609,7 @@ export function usePicnicStore() {
       unitCost: params.mode === 'per_person' ? Math.max(0, params.unitCost) : 0,
       quantityMode: params.quantityMode,
       customQuantity: Math.max(0, params.customQuantity),
+      advancePaid: Math.max(0, params.advancePaid),
       paidBy: params.paidBy.trim() || 'Common Pool',
       notes: params.notes?.trim() || '',
     };
@@ -615,7 +618,53 @@ export function usePicnicStore() {
       prev.map((e) => (e.id === ed.id ? { ...e, expenses: [...e.expenses, item] } : e))
     );
     if (isSupabaseConfigured) {
-      await insertExpenseInSupabase(item);
+      try {
+        await insertExpenseInSupabase(item);
+      } catch (err) {
+        setSyncError(extractErrorMessage(err, 'Failed to add expense to Supabase'));
+      }
+    }
+  };
+
+  const updateExpenseAdvance = async (
+    expenseId: string,
+    patch: { advancePaid: number; paidBy: string; notes: string }
+  ) => {
+    if (!activeEdition || activeEdition.archived) return;
+    const nextAdvance = Math.max(0, patch.advancePaid);
+    const nextPaidBy = patch.paidBy.trim() || 'Common Pool';
+    const nextNotes = patch.notes.trim();
+
+    updateLocal((prev) =>
+      prev.map((ed) =>
+        ed.id !== activeEdition.id
+          ? ed
+          : {
+              ...ed,
+              expenses: ed.expenses.map((x) =>
+                x.id === expenseId
+                  ? {
+                      ...x,
+                      advancePaid: nextAdvance,
+                      paidBy: nextPaidBy,
+                      notes: nextNotes,
+                    }
+                  : x
+              ),
+            }
+      )
+    );
+
+    if (isSupabaseConfigured) {
+      try {
+        await updateExpenseInSupabase(expenseId, {
+          advance_paid: nextAdvance,
+          paid_by: nextPaidBy,
+          notes: nextNotes || null,
+        });
+      } catch (err) {
+        setSyncError(extractErrorMessage(err, 'Failed to update expense advance in Supabase'));
+      }
     }
   };
 
@@ -688,6 +737,7 @@ export function usePicnicStore() {
     toggleParticipantVeg,
     deleteParticipant,
     addExpense,
+    updateExpenseAdvance,
     deleteExpense,
     seedInitialSupabaseData,
     importEditionsJson,

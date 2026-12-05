@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { ExpenseMode, HeadcountBasis, PicnicEdition } from '../../types/picnic';
-import { EditionMetrics, formatINR, formatSignedINR } from '../../utils/calculations';
+import {
+  EditionMetrics,
+  ResolvedExpense,
+  formatINR,
+  formatSignedINR,
+} from '../../utils/calculations';
 
 interface ExpenditureSheetProps {
   edition: PicnicEdition;
@@ -9,7 +14,30 @@ interface ExpenditureSheetProps {
   canEdit: boolean;
   onEditCarryForward: () => void;
   onChangeHeadcountBasis: (basis: HeadcountBasis) => void;
+  onEditExpenseAdvance: (expense: ResolvedExpense) => void;
   onDeleteExpense: (expenseId: string) => void;
+}
+
+function PaymentStatusBadge({ status }: { status: ResolvedExpense['paymentStatus'] }) {
+  if (status === 'paid') {
+    return (
+      <span className="px-2 py-0.5 rounded border font-medium bg-emerald-50 text-emerald-700 border-emerald-200">
+        Paid
+      </span>
+    );
+  }
+  if (status === 'advance') {
+    return (
+      <span className="px-2 py-0.5 rounded border font-medium bg-amber-50 text-amber-800 border-amber-300">
+        Advance
+      </span>
+    );
+  }
+  return (
+    <span className="px-2 py-0.5 rounded border font-medium bg-rose-50 text-rose-700 border-rose-200">
+      Unpaid
+    </span>
+  );
 }
 
 export function ExpenditureSheet({
@@ -19,13 +47,22 @@ export function ExpenditureSheet({
   canEdit,
   onEditCarryForward,
   onChangeHeadcountBasis,
+  onEditExpenseAdvance,
   onDeleteExpense,
 }: ExpenditureSheetProps) {
-  const [modeFilter, setModeFilter] = useState<'all' | ExpenseMode>('all');
+  const [modeFilter, setModeFilter] = useState<'all' | ExpenseMode | 'has_due'>('all');
 
+  const dueExpenseCount = metrics.resolvedExpenses.filter((e) => e.balanceDue > 0).length;
   const q = search.trim().toLowerCase();
   const filtered = metrics.resolvedExpenses.filter((exp) => {
-    if (modeFilter !== 'all' && exp.mode !== modeFilter) return false;
+    if (modeFilter === 'has_due' && exp.balanceDue <= 0) return false;
+    if (
+      modeFilter !== 'all' &&
+      modeFilter !== 'has_due' &&
+      exp.mode !== modeFilter
+    ) {
+      return false;
+    }
     if (
       q &&
       !exp.title.toLowerCase().includes(q) &&
@@ -97,19 +134,34 @@ export function ExpenditureSheet({
         </div>
 
         <div className="bg-white border border-[#DFE1E6] rounded-lg p-3">
-          <div className="text-xs text-[#5E6C84]">Per-Person Expenses</div>
-          <div className="text-lg font-bold tabular-nums mt-0.5 text-[#172B4D]">
-            {formatINR(metrics.perPersonTotal)}
+          <div className="text-xs text-[#5E6C84]">Advance / Paid So Far</div>
+          <div className="text-lg font-bold tabular-nums mt-0.5 text-amber-700">
+            {formatINR(metrics.totalAdvancePaid)}
           </div>
-          <div className="text-xs text-[#5E6C84]">Unit rate × headcount</div>
+          <div className="text-xs text-[#5E6C84]">
+            Cash in hand:{' '}
+            <span
+              className={`font-semibold tabular-nums ${
+                metrics.cashInHandNow >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {formatINR(metrics.cashInHandNow)}
+            </span>
+          </div>
         </div>
 
         <div className="bg-white border border-[#DFE1E6] rounded-lg p-3">
-          <div className="text-xs text-[#5E6C84]">Aggregated Expenses</div>
-          <div className="text-lg font-bold tabular-nums mt-0.5 text-[#172B4D]">
-            {formatINR(metrics.aggregatedTotal)}
+          <div className="text-xs text-[#5E6C84]">Balance Due to Vendors</div>
+          <div
+            className={`text-lg font-bold tabular-nums mt-0.5 ${
+              metrics.totalBalanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
+            }`}
+          >
+            {formatINR(metrics.totalBalanceDue)}
           </div>
-          <div className="text-xs text-[#5E6C84]">Fixed shared costs</div>
+          <div className="text-xs text-[#5E6C84]">
+            Total planned: {formatINR(metrics.totalSpent)}
+          </div>
         </div>
 
         <div className="bg-white border border-[#DFE1E6] rounded-lg p-3">
@@ -123,7 +175,7 @@ export function ExpenditureSheet({
         </div>
 
         <div className="bg-white border border-[#DFE1E6] rounded-lg p-3 col-span-2 lg:col-span-1">
-          <div className="text-xs text-[#5E6C84]">Net Balance</div>
+          <div className="text-xs text-[#5E6C84]">Projected Net Balance</div>
           <div
             className={`text-lg font-bold tabular-nums mt-0.5 ${
               metrics.netBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'
@@ -152,6 +204,17 @@ export function ExpenditureSheet({
             }`}
           >
             All ({edition.expenses.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setModeFilter('has_due')}
+            className={`shrink-0 text-xs px-2.5 py-1.5 sm:py-1 rounded border cursor-pointer ${
+              modeFilter === 'has_due'
+                ? 'bg-rose-50 text-rose-700 border-rose-200 font-semibold'
+                : 'bg-white border-[#DFE1E6] text-[#5E6C84]'
+            }`}
+          >
+            Due Balance ({dueExpenseCount})
           </button>
           <button
             type="button"
@@ -224,10 +287,29 @@ export function ExpenditureSheet({
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-2 text-xs bg-[#FAFBFC] border border-[#EBECF0] rounded p-2">
+              <div>
+                <span className="text-[#5E6C84]">Advance Paid: </span>
+                <span className="font-semibold tabular-nums text-amber-700">
+                  {formatINR(exp.advancePaid)}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-[#5E6C84]">Balance Due: </span>
+                <span
+                  className={`font-semibold tabular-nums ${
+                    exp.balanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
+                  }`}
+                >
+                  {formatINR(exp.balanceDue)}
+                </span>
+              </div>
+            </div>
+
             {exp.notes && <div className="text-xs text-[#5E6C84]">{exp.notes}</div>}
 
             <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#EBECF0] text-xs">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span
                   className={`px-2 py-0.5 rounded border font-medium ${
                     exp.mode === 'per_person'
@@ -237,6 +319,7 @@ export function ExpenditureSheet({
                 >
                   {exp.mode === 'per_person' ? 'Per-Person' : 'Aggregated'}
                 </span>
+                <PaymentStatusBadge status={exp.paymentStatus} />
                 <span className="text-[#5E6C84] tabular-nums">
                   {exp.mode === 'per_person'
                     ? `${formatINR(exp.unitCost)} × ${exp.computedQuantity}`
@@ -244,22 +327,51 @@ export function ExpenditureSheet({
                 </span>
               </div>
               {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => onDeleteExpense(exp.id)}
-                  className="text-xs text-rose-600 px-2 py-1 rounded border border-[#DFE1E6] cursor-pointer"
-                >
-                  Delete
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onEditExpenseAdvance(exp)}
+                    className="text-xs text-[#0052CC] bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded border border-blue-200 font-medium cursor-pointer"
+                  >
+                    Pay / Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteExpense(exp.id)}
+                    className="text-xs text-rose-600 px-2 py-1 rounded border border-[#DFE1E6] cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
               )}
             </div>
           </div>
         ))}
-        <div className="bg-[#FAFBFC] border border-[#DFE1E6] rounded-lg p-3 flex items-center justify-between text-xs font-semibold">
-          <span>Grand Total ({formatINR(metrics.costPerHead)}/head)</span>
-          <span className="text-sm tabular-nums text-[#0052CC]">
-            {formatINR(metrics.totalSpent)}
-          </span>
+        <div className="bg-[#FAFBFC] border border-[#DFE1E6] rounded-lg p-3 space-y-1 text-xs">
+          <div className="flex items-center justify-between font-semibold">
+            <span>Grand Total ({formatINR(metrics.costPerHead)}/head)</span>
+            <span className="text-sm tabular-nums text-[#0052CC]">
+              {formatINR(metrics.totalSpent)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[#5E6C84]">
+            <span>
+              Advance Paid:{' '}
+              <strong className="tabular-nums text-amber-700">
+                {formatINR(metrics.totalAdvancePaid)}
+              </strong>
+            </span>
+            <span>
+              Balance Due:{' '}
+              <strong
+                className={`tabular-nums ${
+                  metrics.totalBalanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
+                }`}
+              >
+                {formatINR(metrics.totalBalanceDue)}
+              </strong>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -271,10 +383,12 @@ export function ExpenditureSheet({
               <th className="py-2.5 px-3 font-semibold">Key</th>
               <th className="py-2.5 px-3 font-semibold">Expense Item</th>
               <th className="py-2.5 px-3 font-semibold">Mode</th>
-              <th className="py-2.5 px-3 font-semibold">Category</th>
               <th className="py-2.5 px-3 font-semibold text-right">Unit / Basis</th>
-              <th className="py-2.5 px-3 font-semibold text-right">Per-Head Share</th>
-              <th className="py-2.5 px-3 font-semibold text-right">Line Total (₹)</th>
+              <th className="py-2.5 px-3 font-semibold text-right">Per-Head</th>
+              <th className="py-2.5 px-3 font-semibold text-right">Total (₹)</th>
+              <th className="py-2.5 px-3 font-semibold text-right">Advance Paid (₹)</th>
+              <th className="py-2.5 px-3 font-semibold text-right">Balance Due (₹)</th>
+              <th className="py-2.5 px-3 font-semibold">Status</th>
               <th className="py-2.5 px-3 font-semibold">Paid By</th>
               <th className="py-2.5 px-3 font-semibold text-right">Action</th>
             </tr>
@@ -282,7 +396,7 @@ export function ExpenditureSheet({
           <tbody className="divide-y divide-[#EBECF0]">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-[#5E6C84]">
+                <td colSpan={11} className="py-8 text-center text-[#5E6C84]">
                   No expenses recorded for this filter.
                 </td>
               </tr>
@@ -292,9 +406,10 @@ export function ExpenditureSheet({
                 <td className="py-2.5 px-3 font-mono text-[#5E6C84]">{exp.key}</td>
                 <td className="py-2.5 px-3">
                   <div className="font-medium text-[#172B4D]">{exp.title}</div>
-                  {exp.notes && (
-                    <div className="text-xs text-[#5E6C84]">{exp.notes}</div>
-                  )}
+                  <div className="text-xs text-[#5E6C84]">
+                    {exp.category}
+                    {exp.notes ? ` • ${exp.notes}` : ''}
+                  </div>
                 </td>
                 <td className="py-2.5 px-3">
                   <span
@@ -307,7 +422,6 @@ export function ExpenditureSheet({
                     {exp.mode === 'per_person' ? 'Per-Person' : 'Aggregated'}
                   </span>
                 </td>
-                <td className="py-2.5 px-3 text-[#5E6C84]">{exp.category}</td>
                 <td className="py-2.5 px-3 text-right tabular-nums text-[#5E6C84]">
                   {exp.mode === 'per_person'
                     ? `${formatINR(exp.unitCost)} × ${exp.computedQuantity} ${
@@ -321,18 +435,40 @@ export function ExpenditureSheet({
                 <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#172B4D]">
                   {formatINR(exp.computedTotal)}
                 </td>
+                <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-amber-700">
+                  {formatINR(exp.advancePaid)}
+                </td>
+                <td
+                  className={`py-2.5 px-3 text-right tabular-nums font-semibold ${
+                    exp.balanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
+                  }`}
+                >
+                  {formatINR(exp.balanceDue)}
+                </td>
+                <td className="py-2.5 px-3">
+                  <PaymentStatusBadge status={exp.paymentStatus} />
+                </td>
                 <td className="py-2.5 px-3 text-[#5E6C84]">
                   {exp.paidBy || 'Common Pool'}
                 </td>
-                <td className="py-2.5 px-3 text-right">
+                <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
                   {canEdit ? (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteExpense(exp.id)}
-                      className="text-xs text-rose-600 hover:underline cursor-pointer"
-                    >
-                      Delete
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onEditExpenseAdvance(exp)}
+                        className="text-xs text-[#0052CC] bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded border border-blue-200 font-medium cursor-pointer"
+                      >
+                        Pay / Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteExpense(exp.id)}
+                        className="text-xs text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </>
                   ) : (
                     <span className="text-[#5E6C84]">—</span>
                   )}
@@ -342,7 +478,7 @@ export function ExpenditureSheet({
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-[#DFE1E6] bg-[#FAFBFC] font-semibold">
-              <td colSpan={5} className="py-2.5 px-3 text-right">
+              <td colSpan={4} className="py-2.5 px-3 text-right">
                 Grand Total Expenditure
               </td>
               <td className="py-2.5 px-3 text-right tabular-nums text-[#0052CC]">
@@ -351,7 +487,17 @@ export function ExpenditureSheet({
               <td className="py-2.5 px-3 text-right tabular-nums">
                 {formatINR(metrics.totalSpent)}
               </td>
-              <td colSpan={2} />
+              <td className="py-2.5 px-3 text-right tabular-nums text-amber-700">
+                {formatINR(metrics.totalAdvancePaid)}
+              </td>
+              <td
+                className={`py-2.5 px-3 text-right tabular-nums ${
+                  metrics.totalBalanceDue > 0 ? 'text-rose-700' : 'text-emerald-700'
+                }`}
+              >
+                {formatINR(metrics.totalBalanceDue)}
+              </td>
+              <td colSpan={3} />
             </tr>
           </tfoot>
         </table>

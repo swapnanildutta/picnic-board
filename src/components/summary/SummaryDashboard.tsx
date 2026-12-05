@@ -19,10 +19,13 @@ export function SummaryDashboard({
   onEditFee,
   onOpenFinalPaidList,
 }: SummaryDashboardProps) {
-  const paidByMap = new Map<string, number>();
+  const paidByMap = new Map<string, { total: number; paid: number }>();
   metrics.resolvedExpenses.forEach((exp) => {
     const who = exp.paidBy || 'Common Pool';
-    paidByMap.set(who, (paidByMap.get(who) || 0) + exp.computedTotal);
+    const cur = paidByMap.get(who) || { total: 0, paid: 0 };
+    cur.total += exp.computedTotal;
+    cur.paid += exp.advancePaid;
+    paidByMap.set(who, cur);
   });
 
   const feeDiff = edition.perHeadFee - metrics.costPerHead;
@@ -76,15 +79,18 @@ export function SummaryDashboard({
           </div>
 
           <div className="p-3 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
-            <div className="text-[#5E6C84]">− Total Expenditure</div>
-            <div className="text-base font-bold tabular-nums mt-0.5 text-[#172B4D]">
-              {formatINR(metrics.totalSpent)}
+            <div className="text-[#5E6C84]">− Advance Paid So Far</div>
+            <div className="text-base font-bold tabular-nums mt-0.5 text-amber-700">
+              {formatINR(metrics.totalAdvancePaid)}
             </div>
-            <div className="text-xs text-[#5E6C84]">Per-person + Aggregated</div>
+            <div className="text-xs text-[#5E6C84]">
+              Due: {formatINR(metrics.totalBalanceDue)} • Cash now:{' '}
+              {formatINR(metrics.cashInHandNow)}
+            </div>
           </div>
 
           <div className="p-3 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
-            <div className="text-[#5E6C84]">= Closing Balance</div>
+            <div className="text-[#5E6C84]">= Projected Closing Balance</div>
             <div
               className={`text-base font-bold tabular-nums mt-0.5 ${
                 metrics.netBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'
@@ -93,7 +99,7 @@ export function SummaryDashboard({
               {formatSignedINR(metrics.netBalance)}
             </div>
             <div className="text-xs text-[#5E6C84]">
-              Carry forward to {edition.year + 1}
+              Planned {formatINR(metrics.totalSpent)} • Carry to {edition.year + 1}
             </div>
           </div>
         </div>
@@ -198,7 +204,7 @@ export function SummaryDashboard({
 
           <div className="pt-2 border-t border-[#DFE1E6] space-y-1.5 text-xs">
             <div className="font-semibold text-[#5E6C84] uppercase tracking-wider">
-              Out-of-Pocket Expense Breakdown
+              Out-of-Pocket Expense Breakdown (Paid / Total)
             </div>
             {Array.from(paidByMap.entries()).length === 0 ? (
               <div className="text-[#5E6C84]">No expenses recorded yet.</div>
@@ -209,7 +215,10 @@ export function SummaryDashboard({
                   className="flex justify-between py-1 border-b border-[#EBECF0] last:border-0"
                 >
                   <span>{who}</span>
-                  <span className="font-semibold tabular-nums">{formatINR(amt)}</span>
+                  <span className="font-semibold tabular-nums">
+                    <span className="text-amber-700">{formatINR(amt.paid)}</span>
+                    <span className="text-[#5E6C84]"> / {formatINR(amt.total)}</span>
+                  </span>
                 </div>
               ))
             )}

@@ -8,6 +8,7 @@ import { ModalShell } from './ModalShell';
 
 interface AddExpenseModalProps {
   editionTitle: string;
+  activeHeadcount: number;
   onClose: () => void;
   onSubmit: (data: {
     title: string;
@@ -17,6 +18,7 @@ interface AddExpenseModalProps {
     unitCost: number;
     quantityMode: 'auto_active' | 'custom';
     customQuantity: number;
+    advancePaid: number;
     paidBy: string;
     notes: string;
   }) => void;
@@ -24,6 +26,7 @@ interface AddExpenseModalProps {
 
 export function AddExpenseModal({
   editionTitle,
+  activeHeadcount,
   onClose,
   onSubmit,
 }: AddExpenseModalProps) {
@@ -34,8 +37,14 @@ export function AddExpenseModal({
   const [quantityMode, setQuantityMode] = useState<'auto_active' | 'custom'>('auto_active');
   const [customQuantity, setCustomQuantity] = useState(10);
   const [totalAmount, setTotalAmount] = useState(5000);
+  const [advancePaid, setAdvancePaid] = useState(0);
   const [paidBy, setPaidBy] = useState('Common Pool');
   const [notes, setNotes] = useState('');
+
+  const estimatedTotal =
+    mode === 'aggregated'
+      ? totalAmount
+      : unitCost * (quantityMode === 'custom' ? customQuantity : activeHeadcount);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +57,7 @@ export function AddExpenseModal({
       unitCost,
       quantityMode,
       customQuantity,
+      advancePaid,
       paidBy,
       notes,
     });
@@ -108,6 +118,7 @@ export function AddExpenseModal({
                 <input
                   type="number"
                   min={0}
+                  step="any"
                   value={unitCost}
                   onChange={(e) => setUnitCost(Math.max(0, Number(e.target.value) || 0))}
                   className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
@@ -122,7 +133,9 @@ export function AddExpenseModal({
                   }
                   className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5"
                 >
-                  <option value="auto_active">Auto-sync Active Headcount</option>
+                  <option value="auto_active">
+                    Auto-sync Active ({activeHeadcount})
+                  </option>
                   <option value="custom">Custom Count</option>
                 </select>
               </div>
@@ -150,6 +163,7 @@ export function AddExpenseModal({
             <input
               type="number"
               min={0}
+              step="any"
               value={totalAmount}
               onChange={(e) =>
                 setTotalAmount(Math.max(0, Number(e.target.value) || 0))
@@ -159,14 +173,36 @@ export function AddExpenseModal({
           </div>
         )}
 
-        <div>
-          <label className="block text-[#5E6C84] mb-1">Paid By</label>
-          <input
-            type="text"
-            value={paidBy}
-            onChange={(e) => setPaidBy(e.target.value)}
-            className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5"
-          />
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[#5E6C84]">Advance Paid (₹)</label>
+              <button
+                type="button"
+                onClick={() => setAdvancePaid(Math.round(estimatedTotal))}
+                className="text-xs text-[#0052CC] hover:underline cursor-pointer"
+              >
+                Full Paid
+              </button>
+            </div>
+            <input
+              type="number"
+              min={0}
+              step="any"
+              value={advancePaid}
+              onChange={(e) => setAdvancePaid(Math.max(0, Number(e.target.value) || 0))}
+              className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block text-[#5E6C84] mb-1">Paid By</label>
+            <input
+              type="text"
+              value={paidBy}
+              onChange={(e) => setPaidBy(e.target.value)}
+              className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5"
+            />
+          </div>
         </div>
 
         <div>

@@ -81,6 +81,7 @@ interface DbExpenseRow {
   unit_cost: number | string;
   quantity_mode: 'auto_active' | 'custom';
   custom_quantity: number | null;
+  advance_paid?: number | string;
   paid_by: string;
   expense_date: string | null;
   notes: string | null;
@@ -182,6 +183,7 @@ export async function fetchEditionsFromSupabase(): Promise<PicnicEdition[]> {
         unitCost: Number(x.unit_cost) || 0,
         quantityMode: x.quantity_mode,
         customQuantity: Number(x.custom_quantity) || 0,
+        advancePaid: Number(x.advance_paid) || 0,
         paidBy: x.paid_by,
         expenseDate: x.expense_date || undefined,
         notes: x.notes || '',
@@ -359,10 +361,24 @@ export async function insertExpenseInSupabase(expense: ExpenseItem): Promise<voi
     unit_cost: expense.unitCost,
     quantity_mode: expense.quantityMode,
     custom_quantity: expense.customQuantity,
+    advance_paid: Math.max(0, Number(expense.advancePaid) || 0),
     paid_by: expense.paidBy,
     expense_date: expense.expenseDate || null,
     notes: expense.notes || null,
   });
+  if (error) throw error;
+}
+
+export async function updateExpenseInSupabase(
+  expenseId: string,
+  patch: Partial<{
+    advance_paid: number;
+    paid_by: string;
+    notes: string | null;
+  }>
+): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('expenses').update(patch).eq('id', expenseId);
   if (error) throw error;
 }
 

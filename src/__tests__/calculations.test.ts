@@ -38,6 +38,11 @@ describe('Picnic Board calculations', () => {
     // Per-person: (180 * 9) + (450 * 9) + (200 * 6) = 1620 + 4050 + 1200 = 6870
     expect(metrics.perPersonTotal).toBe(6870);
     expect(metrics.totalSpent).toBe(17770);
+
+    // Advance paid: 2000 + 1000 + 1400 + 600 = 5000
+    expect(metrics.totalAdvancePaid).toBe(5000);
+    expect(metrics.totalBalanceDue).toBe(12770);
+    expect(metrics.cashInHandNow).toBe(5600);
   });
 
   it('avoids NaN when active headcount is zero', () => {

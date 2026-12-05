@@ -59,6 +59,7 @@ create table if not exists public.expenses (
   quantity_mode text not null default 'auto_active'
     check (quantity_mode in ('auto_active', 'custom')),
   custom_quantity integer check (custom_quantity is null or custom_quantity >= 0),
+  advance_paid numeric(10, 2) not null default 0 check (advance_paid >= 0),
   paid_by text not null default 'Common Pool',
   expense_date date,
   notes text,

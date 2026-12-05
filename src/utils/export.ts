@@ -66,6 +66,8 @@ export function exportExpensesCSV(edition: PicnicEdition) {
     'Quantity',
     'Per-Head Share (INR)',
     'Line Total (INR)',
+    'Advance Paid (INR)',
+    'Balance Due (INR)',
     'Paid By',
     'Notes',
   ];
@@ -79,6 +81,8 @@ export function exportExpensesCSV(edition: PicnicEdition) {
       e.mode === 'per_person' ? e.computedQuantity : '',
       Math.round(e.perHeadShare),
       Math.round(e.computedTotal),
+      Math.round(e.advancePaid),
+      Math.round(e.balanceDue),
       e.paidBy,
       e.notes || '',
     ]
@@ -90,8 +94,11 @@ export function exportExpensesCSV(edition: PicnicEdition) {
     `Carry Forward,${edition.carryForwardAmount}`,
     `Collected,${metrics.collected}`,
     `Total Available Pool,${metrics.totalPool}`,
-    `Total Expenditure,${metrics.totalSpent}`,
-    `Net Balance,${metrics.netBalance}`,
+    `Total Planned Expenditure,${metrics.totalSpent}`,
+    `Advance Paid So Far,${metrics.totalAdvancePaid}`,
+    `Balance Due to Vendors,${metrics.totalBalanceDue}`,
+    `Cash in Hand Now,${metrics.cashInHandNow}`,
+    `Projected Net Balance,${metrics.netBalance}`,
   ];
   const csv = [header.join(','), ...rows, ...summaryRows].join('\n');
   triggerDownload(csv, `${edition.keyPrefix.toLowerCase()}-expenditure.csv`, 'text/csv;charset=utf-8;');

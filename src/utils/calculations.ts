@@ -1,9 +1,14 @@
 import type { ExpenseItem, Participant, PicnicEdition } from '../types/picnic';
 
+export type ExpensePaymentStatus = 'paid' | 'advance' | 'unpaid';
+
 export interface ResolvedExpense extends ExpenseItem {
   computedTotal: number;
   computedQuantity: number;
   perHeadShare: number;
+  advancePaid: number;
+  balanceDue: number;
+  paymentStatus: ExpensePaymentStatus;
 }
 
 export interface EditionMetrics {
@@ -20,6 +25,9 @@ export interface EditionMetrics {
   aggregatedTotal: number;
   perPersonTotal: number;
   totalSpent: number;
+  totalAdvancePaid: number;
+  totalBalanceDue: number;
+  cashInHandNow: number;
   costPerHead: number;
   netBalance: number;
   projectedBalance: number;
@@ -88,37 +96,54 @@ export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
 
   let aggregatedTotal = 0;
   let perPersonTotal = 0;
+  let totalAdvancePaid = 0;
+  let totalBalanceDue = 0;
 
   const resolvedExpenses: ResolvedExpense[] = edition.expenses.map((exp) => {
+    let computedTotal = 0;
+    let computedQuantity = activeHeadcount;
+    let perHeadShare = 0;
+
     if (exp.mode === 'aggregated') {
-      const total = Math.max(0, Number(exp.totalAmount) || 0);
-      aggregatedTotal += total;
-      const perHeadShare = activeHeadcount > 0 ? total / activeHeadcount : 0;
-      return {
-        ...exp,
-        computedTotal: total,
-        computedQuantity: activeHeadcount,
-        perHeadShare,
-      };
+      computedTotal = Math.max(0, Number(exp.totalAmount) || 0);
+      aggregatedTotal += computedTotal;
+      perHeadShare = activeHeadcount > 0 ? computedTotal / activeHeadcount : 0;
+    } else {
+      const unit = Math.max(0, Number(exp.unitCost) || 0);
+      computedQuantity =
+        exp.quantityMode === 'custom'
+          ? Math.max(0, Number(exp.customQuantity) || 0)
+          : activeHeadcount;
+      computedTotal = unit * computedQuantity;
+      perPersonTotal += computedTotal;
+      perHeadShare = unit;
     }
 
-    const unit = Math.max(0, Number(exp.unitCost) || 0);
-    const qty =
-      exp.quantityMode === 'custom'
-        ? Math.max(0, Number(exp.customQuantity) || 0)
-        : activeHeadcount;
-    const lineTotal = unit * qty;
-    perPersonTotal += lineTotal;
+    const advancePaid = Math.max(0, Number(exp.advancePaid) || 0);
+    const balanceDue = Math.max(0, computedTotal - advancePaid);
+    const paymentStatus: ExpensePaymentStatus =
+      computedTotal > 0 && advancePaid >= computedTotal
+        ? 'paid'
+        : advancePaid > 0
+          ? 'advance'
+          : 'unpaid';
+
+    totalAdvancePaid += advancePaid;
+    totalBalanceDue += balanceDue;
 
     return {
       ...exp,
-      computedTotal: lineTotal,
-      computedQuantity: qty,
-      perHeadShare: unit,
+      computedTotal,
+      computedQuantity,
+      perHeadShare,
+      advancePaid,
+      balanceDue,
+      paymentStatus,
     };
   });
 
   const totalSpent = aggregatedTotal + perPersonTotal;
+  const cashInHandNow = totalPool - totalAdvancePaid;
   const costPerHead = activeHeadcount > 0 ? totalSpent / activeHeadcount : 0;
   const netBalance = totalPool - totalSpent;
   const projectedBalance = projectedPool - totalSpent;
@@ -137,6 +162,9 @@ export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
     aggregatedTotal,
     perPersonTotal,
     totalSpent,
+    totalAdvancePaid,
+    totalBalanceDue,
+    cashInHandNow,
     costPerHead,
     netBalance,
     projectedBalance,
