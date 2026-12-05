@@ -11,7 +11,6 @@ interface EditionSettingsProps {
   onToggleArchive: (archived: boolean) => void;
   onTogglePublicReadonly: (isPublic: boolean) => void;
   onResetDemoData: () => void;
-  onSeedSupabase: () => void;
 }
 
 export function EditionSettings({
@@ -24,7 +23,6 @@ export function EditionSettings({
   onToggleArchive,
   onTogglePublicReadonly,
   onResetDemoData,
-  onSeedSupabase,
 }: EditionSettingsProps) {
   const canToggleFlags = mode === 'local' || !authEnabled || hasAuthSession;
 
@@ -145,27 +143,14 @@ export function EditionSettings({
         )}
       </div>
 
-      <div className="bg-white border border-[#DFE1E6] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div>
-          <div className="font-semibold text-[#172B4D]">
-            {mode === 'supabase' ? 'Supabase Sample Data' : 'Local Demo Storage'}
+      {mode === 'local' && (
+        <div className="bg-white border border-[#DFE1E6] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <div className="font-semibold text-[#172B4D]">Local Demo Storage</div>
+            <div className="text-[#5E6C84]">
+              Reset local browser data back to the initial 2025 & 2026 sample sheets.
+            </div>
           </div>
-          <div className="text-[#5E6C84]">
-            {mode === 'supabase'
-              ? 'Populate sample 2025 & 2026 picnic editions into your Supabase project.'
-              : 'Reset local browser data back to the initial 2025 & 2026 sample sheets.'}
-          </div>
-        </div>
-        {mode === 'supabase' ? (
-          <button
-            type="button"
-            disabled={authEnabled && !hasAuthSession}
-            onClick={onSeedSupabase}
-            className="px-3 py-1.5 rounded border border-[#DFE1E6] bg-[#FAFBFC] hover:bg-[#EBECF0] disabled:opacity-50 cursor-pointer"
-          >
-            Load Sample Sheets to Supabase
-          </button>
-        ) : (
           <button
             type="button"
             onClick={onResetDemoData}
@@ -173,8 +158,8 @@ export function EditionSettings({
           >
             Reset Demo Data
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

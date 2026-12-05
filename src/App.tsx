@@ -160,7 +160,7 @@ export function App() {
                 No picnic sheets found yet
               </div>
               <p className="text-xs text-[#5E6C84]">
-                Create your first annual picnic sheet or load sample data in Supabase.
+                Create your first annual picnic sheet to get started.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <button
@@ -171,15 +171,6 @@ export function App() {
                 >
                   + Create First Year Sheet
                 </button>
-                {store.mode === 'supabase' && (!store.authEnabled || store.session) && (
-                  <button
-                    type="button"
-                    onClick={store.seedInitialSupabaseData}
-                    className="text-xs font-medium px-4 py-2 rounded border border-[#DFE1E6] bg-white hover:bg-[#EBECF0] cursor-pointer"
-                  >
-                    Load Sample Sheets
-                  </button>
-                )}
               </div>
             </div>
           ) : (
@@ -305,7 +296,6 @@ export function App() {
                     store.updateEditionFlags(edition.id, { isPublicReadonly })
                   }
                   onResetDemoData={store.resetLocalDemoData}
-                  onSeedSupabase={store.seedInitialSupabaseData}
                 />
               )}
             </>

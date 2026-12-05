@@ -683,18 +683,6 @@ export function usePicnicStore() {
   };
 
   // --- Backup / Demo Helpers ---
-  const seedInitialSupabaseData = async () => {
-    if (!isSupabaseConfigured || (authEnabled && !session)) return;
-    const seed = createSeedEditions();
-    for (const ed of seed) {
-      await createEditionInSupabase(ed, session?.user?.id);
-      for (const exp of ed.expenses) {
-        await insertExpenseInSupabase(exp);
-      }
-    }
-    await refreshSupabase();
-  };
-
   const importEditionsJson = (imported: PicnicEdition[]) => {
     if (isSupabaseConfigured) return;
     updateLocal(() => imported);
@@ -739,7 +727,6 @@ export function usePicnicStore() {
     addExpense,
     updateExpenseAdvance,
     deleteExpense,
-    seedInitialSupabaseData,
     importEditionsJson,
     resetLocalDemoData,
   };

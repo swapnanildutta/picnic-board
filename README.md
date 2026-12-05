@@ -27,7 +27,7 @@ Without `.env` configured, the app runs in **Local Mode** (persisting to `localS
 3. If upgrading an existing database, also run [`supabase/migrations/003_add_participant_veg.sql`](./supabase/migrations/003_add_participant_veg.sql) and [`supabase/migrations/004_add_expense_advance_paid.sql`](./supabase/migrations/004_add_expense_advance_paid.sql).
 4. Since sign-in is currently disabled, also run [`supabase/migrations/002_disable_auth_open_access.sql`](./supabase/migrations/002_disable_auth_open_access.sql) so the frontend can read and edit directly without login.
 4. Copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-5. Open **Edition Settings → Load Sample Sheets to Supabase** (or create a fresh sheet).
+5. Click **+ Create First Year Sheet** to start your first annual sheet.
 
 ## Free Static Hosting
 
