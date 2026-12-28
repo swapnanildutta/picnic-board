@@ -61,7 +61,6 @@ export function Sidebar({
       <div className="space-y-4">
         {edition && (
           <div className="px-2.5 py-2 rounded bg-white border border-[#DFE1E6]">
-            <div className="text-xs font-mono text-[#5E6C84]">{edition.keyPrefix}</div>
             <div className="text-sm font-semibold text-[#172B4D] truncate">
               {edition.title}
             </div>

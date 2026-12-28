@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   CollectionStatus,
+  FoodPreference,
   Participant,
   PAYMENT_METHODS,
   PaymentMethod,
   STATUS_FLOW,
 } from '../../types/picnic';
-import { formatINR } from '../../utils/calculations';
-import { VegSymbol, VegToggleButton } from '../common/VegSymbol';
+import { formatINR, resolveFoodPreference } from '../../utils/calculations';
+import { FoodPreferenceSelector, VegSymbol } from '../common/VegSymbol';
 
 interface ParticipantDrawerProps {
   participant: Participant | null;
@@ -21,7 +22,7 @@ interface ParticipantDrawerProps {
       name: string;
       phone: string;
       headcount: number;
-      isVeg: boolean;
+      foodPreference: FoodPreference;
       status: CollectionStatus;
       paidAmount: number;
       paymentMethod: PaymentMethod | '';
@@ -42,7 +43,7 @@ export function ParticipantDrawer({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [headcount, setHeadcount] = useState(1);
-  const [isVeg, setIsVeg] = useState(false);
+  const [foodPreference, setFoodPreference] = useState<FoodPreference>('non_veg');
   const [status, setStatus] = useState<CollectionStatus>('informed');
   const [paidAmount, setPaidAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('');
@@ -53,7 +54,7 @@ export function ParticipantDrawer({
     setName(participant.name);
     setPhone(participant.phone || '');
     setHeadcount(participant.headcount);
-    setIsVeg(Boolean(participant.isVeg));
+    setFoodPreference(resolveFoodPreference(participant));
     setStatus(participant.status);
     setPaidAmount(participant.paidAmount);
     setPaymentMethod(participant.paymentMethod || '');
@@ -72,7 +73,7 @@ export function ParticipantDrawer({
       name: name.trim(),
       phone: phone.trim(),
       headcount: Math.max(1, headcount),
-      isVeg,
+      foodPreference,
       status,
       paidAmount: Math.max(0, paidAmount),
       paymentMethod,
@@ -94,15 +95,12 @@ export function ParticipantDrawer({
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-[#DFE1E6] pb-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#F4F5F7] border border-[#DFE1E6] text-[#5E6C84]">
-                {participant.key}
-              </span>
               <span
                 className={`text-xs font-semibold px-2 py-0.5 rounded border ${statusMeta.badgeClass}`}
               >
                 {statusMeta.label}
               </span>
-              <VegSymbol isVeg={isVeg} size="md" showLabel />
+              <VegSymbol preference={foodPreference} size="md" showLabel />
             </div>
             <button
               type="button"
@@ -198,19 +196,12 @@ export function ParticipantDrawer({
               />
             </div>
 
-            <div className="col-span-2 flex items-center justify-between gap-2 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
-              <div>
-                <div className="font-medium text-[#172B4D]">Meal Preference</div>
-                <div className="text-[#5E6C84]">
-                  {isVeg
-                    ? 'Veg selected (click button to switch to Non-Veg)'
-                    : 'Non-Veg by default (click button to switch to Veg)'}
-                </div>
-              </div>
-              <VegToggleButton
-                isVeg={isVeg}
+            <div className="col-span-2 space-y-1.5 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
+              <div className="font-medium text-[#172B4D]">Meal Preference</div>
+              <FoodPreferenceSelector
+                value={foodPreference}
                 disabled={!canEdit}
-                onToggle={() => setIsVeg((v) => !v)}
+                onChange={setFoodPreference}
               />
             </div>
 

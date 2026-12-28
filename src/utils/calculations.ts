@@ -1,4 +1,34 @@
-import type { ExpenseItem, Participant, PicnicEdition } from '../types/picnic';
+import type { ExpenseItem, FoodPreference, Participant, PicnicEdition } from '../types/picnic';
+
+export const FOOD_PREFERENCE_LABELS: Record<FoodPreference, string> = {
+  non_veg: 'Non-Veg',
+  chicken_only: 'Chicken Only',
+  veg: 'Veg',
+};
+
+export const FOOD_PREFERENCE_ORDER: FoodPreference[] = [
+  'non_veg',
+  'chicken_only',
+  'veg',
+];
+
+export function resolveFoodPreference(
+  p: Pick<Participant, 'foodPreference' | 'isVeg'>
+): FoodPreference {
+  if (
+    p.foodPreference === 'non_veg' ||
+    p.foodPreference === 'chicken_only' ||
+    p.foodPreference === 'veg'
+  ) {
+    return p.foodPreference;
+  }
+  return p.isVeg ? 'veg' : 'non_veg';
+}
+
+export function nextFoodPreference(current: FoodPreference): FoodPreference {
+  const idx = FOOD_PREFERENCE_ORDER.indexOf(current);
+  return FOOD_PREFERENCE_ORDER[(idx + 1) % FOOD_PREFERENCE_ORDER.length];
+}
 
 export type ExpensePaymentStatus = 'paid' | 'advance' | 'unpaid';
 
@@ -186,6 +216,7 @@ export function buildMigratedParticipants(
 
   return filtered.map((p, index) => {
     const issueNumber = index + 1;
+    const foodPreference = resolveFoodPreference(p);
     return {
       id: crypto.randomUUID(),
       editionId: newEditionId,
@@ -194,7 +225,8 @@ export function buildMigratedParticipants(
       name: p.name,
       phone: p.phone || '',
       headcount: Math.max(1, p.headcount || 1),
-      isVeg: Boolean(p.isVeg),
+      isVeg: foodPreference === 'veg',
+      foodPreference,
       status: 'informed',
       paidAmount: 0,
       paymentMethod: '',
@@ -219,9 +251,12 @@ export function formatFinalPaidListText(
   const paid = edition.participants.filter((p) => p.status === 'paid');
   const totalSeats = paid.reduce((sum, p) => sum + Math.max(1, p.headcount || 1), 0);
   const lines = paid.map((p, idx) => {
+    const pref = resolveFoodPreference(p);
     let line = `${idx + 1}. ${p.name}`;
-    if (p.isVeg) {
+    if (pref === 'veg') {
       line += ' [Veg]';
+    } else if (pref === 'chicken_only') {
+      line += ' [Chicken Only]';
     }
     if (options.showSeats && p.headcount > 1) {
       line += ` (${p.headcount} seats)`;

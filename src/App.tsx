@@ -75,7 +75,6 @@ export function App() {
     return edition.participants.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
-        p.key.toLowerCase().includes(q) ||
         (p.notes || '').toLowerCase().includes(q)
     );
   }, [edition, search]);
@@ -230,7 +229,7 @@ export function App() {
                   participants={filteredParticipants}
                   canEdit={store.canEdit}
                   onStatusChange={store.updateParticipantStatus}
-                  onToggleVeg={store.toggleParticipantVeg}
+                  onToggleVeg={store.cycleParticipantFoodPreference}
                   onOpenParticipant={setDrawerParticipantId}
                   onRequestDeleteParticipant={(p) =>
                     setModal({ type: 'delete_person', participant: p })
@@ -244,7 +243,7 @@ export function App() {
                   participants={filteredParticipants}
                   canEdit={store.canEdit}
                   onStatusChange={store.updateParticipantStatus}
-                  onToggleVeg={store.toggleParticipantVeg}
+                  onToggleVeg={store.cycleParticipantFoodPreference}
                   onOpenParticipant={setDrawerParticipantId}
                   onRequestDeleteParticipant={(p) =>
                     setModal({ type: 'delete_person', participant: p })

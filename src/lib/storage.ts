@@ -4,12 +4,24 @@ import type {
   ExpenseCategory,
   ExpenseItem,
   ExpenseMode,
+  FoodPreference,
   HeadcountBasis,
   Participant,
   PaymentMethod,
   PicnicEdition,
 } from '../types/picnic';
+import { resolveFoodPreference } from '../utils/calculations';
 import { createSeedEditions } from '../utils/seedData';
+
+function isMissingFoodPrefColumnError(err: unknown): boolean {
+  const msg =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'object' && err !== null && 'message' in err
+        ? String((err as { message?: unknown }).message ?? '')
+        : '';
+  return msg.includes('food_preference');
+}
 
 const LOCAL_STORAGE_KEY = 'picnic_board_editions_v1';
 
@@ -62,6 +74,7 @@ interface DbParticipantRow {
   phone: string | null;
   headcount: number;
   is_veg?: boolean;
+  food_preference?: FoodPreference;
   status: CollectionStatus;
   paid_amount: number | string;
   payment_method: PaymentMethod | null;
@@ -147,27 +160,34 @@ export async function fetchEditionsFromSupabase(): Promise<PicnicEdition[]> {
   return (edRows as DbEditionRow[]).map((ed) => {
     const participants: Participant[] = participantRows
       .filter((p) => p.edition_id === ed.id)
-      .map((p) => ({
-        id: p.id,
-        editionId: p.edition_id,
-        issueNumber: p.issue_number,
-        key: `${ed.key_prefix}-${p.issue_number}`,
-        name: p.name,
-        phone: p.phone || '',
-        headcount: p.headcount,
-        isVeg: Boolean(p.is_veg),
-        status: p.status,
-        paidAmount: Number(p.paid_amount) || 0,
-        paymentMethod: p.payment_method || '',
-        paidAt: p.paid_at || undefined,
-        notes: p.notes || '',
-        sortOrder: p.sort_order,
-        logs: (logsByPid.get(p.id) || []).map((l) => ({
-          id: l.id,
-          message: l.message,
-          createdAt: l.created_at,
-        })),
-      }));
+      .map((p) => {
+        const foodPreference = resolveFoodPreference({
+          foodPreference: p.food_preference,
+          isVeg: Boolean(p.is_veg),
+        });
+        return {
+          id: p.id,
+          editionId: p.edition_id,
+          issueNumber: p.issue_number,
+          key: `${ed.key_prefix}-${p.issue_number}`,
+          name: p.name,
+          phone: p.phone || '',
+          headcount: p.headcount,
+          isVeg: foodPreference === 'veg',
+          foodPreference,
+          status: p.status,
+          paidAmount: Number(p.paid_amount) || 0,
+          paymentMethod: p.payment_method || '',
+          paidAt: p.paid_at || undefined,
+          notes: p.notes || '',
+          sortOrder: p.sort_order,
+          logs: (logsByPid.get(p.id) || []).map((l) => ({
+            id: l.id,
+            message: l.message,
+            createdAt: l.created_at,
+          })),
+        };
+      });
 
     const expenses: ExpenseItem[] = ((expRes.data || []) as DbExpenseRow[])
       .filter((x) => x.edition_id === ed.id)
@@ -229,23 +249,40 @@ export async function createEditionInSupabase(edition: PicnicEdition, userId?: s
   if (edErr) throw edErr;
 
   if (edition.participants.length > 0) {
-    const { error: pErr } = await supabase.from('participants').insert(
-      edition.participants.map((p) => ({
-        id: p.id,
-        edition_id: edition.id,
-        issue_number: p.issueNumber,
-        name: p.name,
-        phone: p.phone || null,
-        headcount: p.headcount,
-        is_veg: Boolean(p.isVeg),
-        status: p.status,
-        paid_amount: p.paidAmount,
-        payment_method: p.paymentMethod || null,
-        notes: p.notes || null,
-        sort_order: p.sortOrder,
-      }))
-    );
-    if (pErr) throw pErr;
+    const buildRows = (includeFoodPref: boolean) =>
+      edition.participants.map((p) => {
+        const pref = resolveFoodPreference(p);
+        return {
+          id: p.id,
+          edition_id: edition.id,
+          issue_number: p.issueNumber,
+          name: p.name,
+          phone: p.phone || null,
+          headcount: p.headcount,
+          is_veg: pref === 'veg',
+          ...(includeFoodPref ? { food_preference: pref } : {}),
+          status: p.status,
+          paid_amount: p.paidAmount,
+          payment_method: p.paymentMethod || null,
+          notes: p.notes || null,
+          sort_order: p.sortOrder,
+        };
+      });
+
+    const { error: pErr } = await supabase.from('participants').insert(buildRows(true));
+    if (pErr) {
+      const hasChickenOnly = edition.participants.some(
+        (p) => resolveFoodPreference(p) === 'chicken_only'
+      );
+      if (isMissingFoodPrefColumnError(pErr) && !hasChickenOnly) {
+        const { error: retryErr } = await supabase
+          .from('participants')
+          .insert(buildRows(false));
+        if (retryErr) throw retryErr;
+      } else {
+        throw pErr;
+      }
+    }
 
     const allLogs = edition.participants.flatMap((p) =>
       p.logs.map((l) => ({
@@ -282,24 +319,41 @@ export async function updateEditionInSupabase(
 
 export async function insertParticipantsInSupabase(participants: Participant[]): Promise<void> {
   if (!supabase || participants.length === 0) return;
-  const { error } = await supabase.from('participants').insert(
-    participants.map((p) => ({
-      id: p.id,
-      edition_id: p.editionId,
-      issue_number: p.issueNumber,
-      name: p.name,
-      phone: p.phone || null,
-      headcount: p.headcount,
-      is_veg: Boolean(p.isVeg),
-      status: p.status,
-      paid_amount: p.paidAmount,
-      payment_method: p.paymentMethod || null,
-      paid_at: p.paidAt || null,
-      notes: p.notes || null,
-      sort_order: p.sortOrder,
-    }))
-  );
-  if (error) throw error;
+  const buildRows = (includeFoodPref: boolean) =>
+    participants.map((p) => {
+      const pref = resolveFoodPreference(p);
+      return {
+        id: p.id,
+        edition_id: p.editionId,
+        issue_number: p.issueNumber,
+        name: p.name,
+        phone: p.phone || null,
+        headcount: p.headcount,
+        is_veg: pref === 'veg',
+        ...(includeFoodPref ? { food_preference: pref } : {}),
+        status: p.status,
+        paid_amount: p.paidAmount,
+        payment_method: p.paymentMethod || null,
+        paid_at: p.paidAt || null,
+        notes: p.notes || null,
+        sort_order: p.sortOrder,
+      };
+    });
+
+  const { error } = await supabase.from('participants').insert(buildRows(true));
+  if (error) {
+    const hasChickenOnly = participants.some(
+      (p) => resolveFoodPreference(p) === 'chicken_only'
+    );
+    if (isMissingFoodPrefColumnError(error) && !hasChickenOnly) {
+      const { error: retryErr } = await supabase
+        .from('participants')
+        .insert(buildRows(false));
+      if (retryErr) throw retryErr;
+    } else {
+      throw error;
+    }
+  }
 
   const logs = participants.flatMap((p) =>
     p.logs.map((l) => ({
@@ -321,6 +375,7 @@ export async function updateParticipantInSupabase(
     phone: string | null;
     headcount: number;
     is_veg: boolean;
+    food_preference: FoodPreference;
     status: CollectionStatus;
     paid_amount: number;
     payment_method: PaymentMethod | null;
@@ -332,7 +387,19 @@ export async function updateParticipantInSupabase(
 ): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.from('participants').update(patch).eq('id', participantId);
-  if (error) throw error;
+  if (error) {
+    if (isMissingFoodPrefColumnError(error) && patch.food_preference !== 'chicken_only') {
+      const fallbackPatch = { ...patch };
+      delete fallbackPatch.food_preference;
+      const { error: retryErr } = await supabase
+        .from('participants')
+        .update(fallbackPatch)
+        .eq('id', participantId);
+      if (retryErr) throw retryErr;
+    } else {
+      throw error;
+    }
+  }
   if (logMessage) {
     const { error: lErr } = await supabase.from('participant_logs').insert({
       participant_id: participantId,

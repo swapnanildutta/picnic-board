@@ -5,6 +5,8 @@ import {
   formatFinalPaidListText,
   formatINR,
   formatSignedINR,
+  nextFoodPreference,
+  resolveFoodPreference,
 } from '../utils/calculations';
 import { createSeedEditions } from '../utils/seedData';
 
@@ -64,14 +66,26 @@ describe('Picnic Board calculations', () => {
     expect(migrated.every((p) => p.paidAmount === 0)).toBe(true);
   });
 
-  it('formats final paid list with only Paid members and Veg tag', () => {
+  it('formats final paid list with only Paid members and Veg / Chicken Only tags', () => {
     const ed2026 = createSeedEditions()[0];
+    ed2026.participants[0].foodPreference = 'chicken_only';
     const txt = formatFinalPaidListText(ed2026, { showSeats: true, showPhone: false });
     expect(txt).toContain('Annual Picnic 2026 — Final Paid List (6 seats)');
-    expect(txt).toContain('1. Aarav Sharma');
+    expect(txt).toContain('1. Aarav Sharma [Chicken Only]');
     expect(txt).toContain('2. Priya Nair [Veg]');
     expect(txt).toContain('3. Rohan & Family (2 seats)');
     expect(txt).not.toContain('Ananya Verma');
     expect(txt).not.toContain('Ishita Bose');
+  });
+
+  it('cycles food preference through non_veg -> chicken_only -> veg -> non_veg', () => {
+    expect(resolveFoodPreference({ isVeg: true })).toBe('veg');
+    expect(resolveFoodPreference({ isVeg: false })).toBe('non_veg');
+    expect(resolveFoodPreference({ foodPreference: 'chicken_only', isVeg: false })).toBe(
+      'chicken_only'
+    );
+    expect(nextFoodPreference('non_veg')).toBe('chicken_only');
+    expect(nextFoodPreference('chicken_only')).toBe('veg');
+    expect(nextFoodPreference('veg')).toBe('non_veg');
   });
 });

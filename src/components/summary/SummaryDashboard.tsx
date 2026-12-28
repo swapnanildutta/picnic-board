@@ -1,5 +1,5 @@
 import { PicnicEdition, STATUS_FLOW } from '../../types/picnic';
-import { EditionMetrics, formatINR, formatSignedINR } from '../../utils/calculations';
+import { EditionMetrics, formatINR, formatSignedINR, resolveFoodPreference } from '../../utils/calculations';
 import { VegSymbol } from '../common/VegSymbol';
 
 interface SummaryDashboardProps {
@@ -31,8 +31,12 @@ export function SummaryDashboard({
   const feeDiff = edition.perHeadFee - metrics.costPerHead;
   const paidParticipants = edition.participants.filter((p) => p.status === 'paid');
   const paidVegSeats = paidParticipants
-    .filter((p) => p.isVeg)
+    .filter((p) => resolveFoodPreference(p) === 'veg')
     .reduce((sum, p) => sum + p.headcount, 0);
+  const paidChickenOnlySeats = paidParticipants
+    .filter((p) => resolveFoodPreference(p) === 'chicken_only')
+    .reduce((sum, p) => sum + p.headcount, 0);
+  const paidNonVegSeats = metrics.paidHeadcount - paidVegSeats - paidChickenOnlySeats;
 
   return (
     <div className="space-y-4">
@@ -235,7 +239,7 @@ export function SummaryDashboard({
             </div>
             <div className="text-xs text-[#5E6C84]">
               {paidParticipants.length} paid entries • {metrics.paidHeadcount} total seats •{' '}
-              {paidVegSeats} Veg seats
+              {paidVegSeats} Veg • {paidChickenOnlySeats} Chicken Only • {paidNonVegSeats} Non-Veg
             </div>
           </div>
           <button
@@ -258,7 +262,7 @@ export function SummaryDashboard({
               >
                 <span className="truncate flex items-center gap-1.5">
                   <span className="font-mono text-[#5E6C84]">{i + 1}.</span>
-                  <VegSymbol isVeg={Boolean(p.isVeg)} size="sm" />
+                  <VegSymbol preference={resolveFoodPreference(p)} size="sm" />
                   <span className="font-medium text-[#172B4D] truncate">{p.name}</span>
                 </span>
                 {p.headcount > 1 ? (

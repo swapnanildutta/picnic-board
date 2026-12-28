@@ -17,7 +17,7 @@ import {
   STATUS_FLOW,
   StatusMeta,
 } from '../../types/picnic';
-import { formatINR } from '../../utils/calculations';
+import { formatINR, resolveFoodPreference } from '../../utils/calculations';
 import { MealLogoButton, VegToggleButton } from '../common/VegSymbol';
 
 interface CollectionBoardProps {
@@ -81,7 +81,7 @@ function ParticipantCard({
       <div className="flex items-start justify-between gap-2">
         <div className="font-medium text-xs text-[#172B4D] leading-snug flex items-center gap-1.5 flex-wrap">
           <MealLogoButton
-            isVeg={Boolean(participant.isVeg)}
+            preference={resolveFoodPreference(participant)}
             disabled={!canEdit}
             onToggle={() => onToggleVeg(participant.id)}
           />
@@ -117,8 +117,9 @@ function ParticipantCard({
       )}
 
       <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#EBECF0]">
-        <span className="text-xs font-mono text-[#5E6C84]">
-          {participant.key}
+        <span className="text-xs text-[#5E6C84]">
+          {participant.headcount} seat{participant.headcount > 1 ? 's' : ''}
+          {participant.paymentMethod ? ` • ${participant.paymentMethod}` : ''}
         </span>
         <span
           className={`text-xs font-semibold tabular-nums ${
@@ -160,7 +161,7 @@ function ParticipantCard({
         </select>
         <VegToggleButton
           compact
-          isVeg={Boolean(participant.isVeg)}
+          preference={resolveFoodPreference(participant)}
           disabled={!canEdit}
           onToggle={() => onToggleVeg(participant.id)}
         />

@@ -35,7 +35,7 @@ export function EditExpenseAdvanceModal({
   return (
     <ModalShell
       title="Update Advance / Payment"
-      subtitle={`${expense.key} • ${expense.title}`}
+      subtitle={expense.title}
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3 text-xs">

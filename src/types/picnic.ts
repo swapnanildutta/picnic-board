@@ -19,6 +19,8 @@ export type ExpenseCategory =
 
 export type HeadcountBasis = 'confirmed_and_paid' | 'paid_only';
 
+export type FoodPreference = 'non_veg' | 'chicken_only' | 'veg';
+
 export type ActiveTab = 'board' | 'list' | 'expenditure' | 'summary' | 'settings';
 
 export interface StatusLogEntry {
@@ -36,6 +38,7 @@ export interface Participant {
   phone?: string;
   headcount: number;
   isVeg?: boolean;
+  foodPreference?: FoodPreference;
   status: CollectionStatus;
   paidAmount: number;
   paymentMethod?: PaymentMethod | '';

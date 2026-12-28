@@ -19,13 +19,21 @@ import {
   ExpenseCategory,
   ExpenseItem,
   ExpenseMode,
+  FoodPreference,
   HeadcountBasis,
   Participant,
   PaymentMethod,
   PicnicEdition,
   STATUS_FLOW,
 } from '../types/picnic';
-import { buildMigratedParticipants, computeEditionMetrics, formatINR } from '../utils/calculations';
+import {
+  FOOD_PREFERENCE_LABELS,
+  buildMigratedParticipants,
+  computeEditionMetrics,
+  formatINR,
+  nextFoodPreference,
+  resolveFoodPreference,
+} from '../utils/calculations';
 import { createSeedEditions } from '../utils/seedData';
 
 function extractErrorMessage(err: unknown, fallback: string): string {
@@ -300,6 +308,7 @@ export function usePicnicStore() {
     phone?: string;
     headcount: number;
     isVeg?: boolean;
+    foodPreference?: FoodPreference;
     status: CollectionStatus;
     notes?: string;
   }) => {
@@ -309,6 +318,10 @@ export function usePicnicStore() {
       ed.participants.reduce((max, p) => Math.max(max, p.issueNumber), 0) + 1;
     const statusLabel = STATUS_FLOW.find((s) => s.id === params.status)?.label || params.status;
     const paidAmount = params.status === 'paid' ? params.headcount * ed.perHeadFee : 0;
+    const foodPreference = resolveFoodPreference({
+      foodPreference: params.foodPreference,
+      isVeg: params.isVeg,
+    });
 
     const newP: Participant = {
       id: crypto.randomUUID(),
@@ -318,7 +331,8 @@ export function usePicnicStore() {
       name: params.name.trim(),
       phone: params.phone?.trim() || '',
       headcount: Math.max(1, params.headcount),
-      isVeg: Boolean(params.isVeg),
+      isVeg: foodPreference === 'veg',
+      foodPreference,
       status: params.status,
       paidAmount,
       paymentMethod: params.status === 'paid' ? 'UPI' : '',
@@ -328,7 +342,7 @@ export function usePicnicStore() {
       logs: [
         {
           id: crypto.randomUUID(),
-          message: `Added as ${statusLabel}${params.isVeg ? ' (Veg)' : ''}`,
+          message: `Added as ${statusLabel} (${FOOD_PREFERENCE_LABELS[foodPreference]})`,
           createdAt: new Date().toISOString(),
         },
       ],
@@ -365,6 +379,7 @@ export function usePicnicStore() {
         phone: '',
         headcount: 1,
         isVeg: false,
+        foodPreference: 'non_veg',
         status: 'informed',
         paidAmount: 0,
         paymentMethod: '',
@@ -458,7 +473,7 @@ export function usePicnicStore() {
       name: string;
       phone: string;
       headcount: number;
-      isVeg: boolean;
+      foodPreference: FoodPreference;
       status: CollectionStatus;
       paidAmount: number;
       paymentMethod: PaymentMethod | '';
@@ -469,6 +484,7 @@ export function usePicnicStore() {
     const target = activeEdition.participants.find((p) => p.id === participantId);
     if (!target) return;
 
+    const isVeg = patch.foodPreference === 'veg';
     const statusChanged = target.status !== patch.status;
     const logMsg = statusChanged
       ? `Updated details & status → ${STATUS_FLOW.find((s) => s.id === patch.status)?.label || patch.status} (Paid: ${formatINR(patch.paidAmount)})`
@@ -491,6 +507,7 @@ export function usePicnicStore() {
                   ? {
                       ...p,
                       ...patch,
+                      isVeg,
                       logs: [newLog, ...p.logs],
                     }
                   : p
@@ -507,7 +524,8 @@ export function usePicnicStore() {
             name: patch.name,
             phone: patch.phone || null,
             headcount: patch.headcount,
-            is_veg: patch.isVeg,
+            is_veg: isVeg,
+            food_preference: patch.foodPreference,
             status: patch.status,
             paid_amount: patch.paidAmount,
             payment_method: (patch.paymentMethod || null) as PaymentMethod | null,
@@ -521,13 +539,15 @@ export function usePicnicStore() {
     }
   };
 
-  const toggleParticipantVeg = async (participantId: string) => {
+  const cycleParticipantFoodPreference = async (participantId: string) => {
     if (!activeEdition || activeEdition.archived) return;
     const target = activeEdition.participants.find((p) => p.id === participantId);
     if (!target) return;
 
-    const nextVeg = !Boolean(target.isVeg);
-    const logMsg = nextVeg ? 'Marked as Veg' : 'Unmarked Veg preference';
+    const currentPref = resolveFoodPreference(target);
+    const nextPref = nextFoodPreference(currentPref);
+    const nextIsVeg = nextPref === 'veg';
+    const logMsg = `Meal preference set to ${FOOD_PREFERENCE_LABELS[nextPref]}`;
     const newLog = {
       id: crypto.randomUUID(),
       message: logMsg,
@@ -542,7 +562,12 @@ export function usePicnicStore() {
               ...ed,
               participants: ed.participants.map((p) =>
                 p.id === participantId
-                  ? { ...p, isVeg: nextVeg, logs: [newLog, ...p.logs] }
+                  ? {
+                      ...p,
+                      isVeg: nextIsVeg,
+                      foodPreference: nextPref,
+                      logs: [newLog, ...p.logs],
+                    }
                   : p
               ),
             }
@@ -553,11 +578,11 @@ export function usePicnicStore() {
       try {
         await updateParticipantInSupabase(
           participantId,
-          { is_veg: nextVeg },
+          { is_veg: nextIsVeg, food_preference: nextPref },
           logMsg
         );
       } catch (err) {
-        setSyncError(extractErrorMessage(err, 'Failed to update Veg preference in Supabase'));
+        setSyncError(extractErrorMessage(err, 'Failed to update food preference in Supabase'));
       }
     }
   };
@@ -722,7 +747,7 @@ export function usePicnicStore() {
     bulkAddParticipants,
     updateParticipantStatus,
     updateParticipantDetails,
-    toggleParticipantVeg,
+    cycleParticipantFoodPreference,
     deleteParticipant,
     addExpense,
     updateExpenseAdvance,

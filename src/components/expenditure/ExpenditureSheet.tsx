@@ -274,7 +274,7 @@ export function ExpenditureSheet({
                   {exp.title}
                 </div>
                 <div className="text-xs text-[#5E6C84] mt-0.5">
-                  {exp.key} • {exp.category} • Paid by {exp.paidBy || 'Common Pool'}
+                  {exp.category} • Paid by {exp.paidBy || 'Common Pool'}
                 </div>
               </div>
               <div className="text-right shrink-0">
@@ -380,7 +380,6 @@ export function ExpenditureSheet({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-[#DFE1E6] bg-[#FAFBFC] text-[#5E6C84]">
-              <th className="py-2.5 px-3 font-semibold">Key</th>
               <th className="py-2.5 px-3 font-semibold">Expense Item</th>
               <th className="py-2.5 px-3 font-semibold">Mode</th>
               <th className="py-2.5 px-3 font-semibold text-right">Unit / Basis</th>
@@ -396,14 +395,13 @@ export function ExpenditureSheet({
           <tbody className="divide-y divide-[#EBECF0]">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={11} className="py-8 text-center text-[#5E6C84]">
+                <td colSpan={10} className="py-8 text-center text-[#5E6C84]">
                   No expenses recorded for this filter.
                 </td>
               </tr>
             )}
             {filtered.map((exp) => (
               <tr key={exp.id} className="hover:bg-[#F4F5F7] transition-colors">
-                <td className="py-2.5 px-3 font-mono text-[#5E6C84]">{exp.key}</td>
                 <td className="py-2.5 px-3">
                   <div className="font-medium text-[#172B4D]">{exp.title}</div>
                   <div className="text-xs text-[#5E6C84]">
@@ -478,7 +476,7 @@ export function ExpenditureSheet({
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-[#DFE1E6] bg-[#FAFBFC] font-semibold">
-              <td colSpan={4} className="py-2.5 px-3 text-right">
+              <td colSpan={3} className="py-2.5 px-3 text-right">
                 Grand Total Expenditure
               </td>
               <td className="py-2.5 px-3 text-right tabular-nums text-[#0052CC]">

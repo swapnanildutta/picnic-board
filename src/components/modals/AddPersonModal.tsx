@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CollectionStatus, STATUS_FLOW } from '../../types/picnic';
-import { VegToggleButton } from '../common/VegSymbol';
+import { CollectionStatus, FoodPreference, STATUS_FLOW } from '../../types/picnic';
+import { FoodPreferenceSelector } from '../common/VegSymbol';
 import { ModalShell } from './ModalShell';
 
 interface AddPersonModalProps {
@@ -10,7 +10,7 @@ interface AddPersonModalProps {
     name: string;
     phone: string;
     headcount: number;
-    isVeg: boolean;
+    foodPreference: FoodPreference;
     status: CollectionStatus;
     notes: string;
   }) => void;
@@ -25,13 +25,13 @@ export function AddPersonModal({
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState<CollectionStatus>('informed');
   const [headcount, setHeadcount] = useState(1);
-  const [isVeg, setIsVeg] = useState(false);
+  const [foodPreference, setFoodPreference] = useState<FoodPreference>('non_veg');
   const [notes, setNotes] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onSubmit({ name, phone, headcount, isVeg, status, notes });
+    onSubmit({ name, phone, headcount, foodPreference, status, notes });
     onClose();
   };
 
@@ -87,9 +87,12 @@ export function AddPersonModal({
             />
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
-          <span className="text-[#5E6C84]">Meal Preference</span>
-          <VegToggleButton isVeg={isVeg} onToggle={() => setIsVeg((v) => !v)} />
+        <div className="space-y-1.5 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
+          <span className="block text-[#5E6C84]">Meal Preference</span>
+          <FoodPreferenceSelector
+            value={foodPreference}
+            onChange={setFoodPreference}
+          />
         </div>
         <div>
           <label className="block text-[#5E6C84] mb-1">Notes (Optional)</label>

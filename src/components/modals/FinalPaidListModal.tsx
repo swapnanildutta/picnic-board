@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { PicnicEdition } from '../../types/picnic';
-import { formatFinalPaidListText, formatINR } from '../../utils/calculations';
+import { formatFinalPaidListText, formatINR, resolveFoodPreference } from '../../utils/calculations';
 import { VegSymbol } from '../common/VegSymbol';
 import { ModalShell } from './ModalShell';
 
@@ -19,8 +19,12 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
   const allPaid = edition.participants.filter((p) => p.status === 'paid');
   const totalSeats = allPaid.reduce((sum, p) => sum + p.headcount, 0);
   const vegSeats = allPaid
-    .filter((p) => p.isVeg)
+    .filter((p) => resolveFoodPreference(p) === 'veg')
     .reduce((sum, p) => sum + p.headcount, 0);
+  const chickenOnlySeats = allPaid
+    .filter((p) => resolveFoodPreference(p) === 'chicken_only')
+    .reduce((sum, p) => sum + p.headcount, 0);
+  const nonVegSeats = totalSeats - vegSeats - chickenOnlySeats;
   const q = query.trim().toLowerCase();
   const filtered = allPaid.filter((p) => !q || p.name.toLowerCase().includes(q));
 
@@ -38,7 +42,7 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
   return (
     <ModalShell
       title={`Final Paid List — ${edition.title}`}
-      subtitle={`${allPaid.length} paid entries • ${totalSeats} total seats • ${vegSeats} Veg seats`}
+      subtitle={`${allPaid.length} paid entries • ${totalSeats} total seats • ${vegSeats} Veg • ${chickenOnlySeats} Chicken Only • ${nonVegSeats} Non-Veg`}
       onClose={onClose}
     >
       <div className="space-y-3 text-xs">
@@ -87,7 +91,7 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
                   <span className="font-mono text-[#5E6C84]">
                     {idx + 1}.
                   </span>
-                  <VegSymbol isVeg={Boolean(p.isVeg)} size="sm" />
+                  <VegSymbol preference={resolveFoodPreference(p)} size="sm" />
                   <span className="font-semibold text-[#172B4D] truncate">{p.name}</span>
                   {showSeats && p.headcount > 1 && (
                     <span className="text-[#0052CC] shrink-0">

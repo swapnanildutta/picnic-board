@@ -18,8 +18,7 @@ export function DeletePersonModal({
     <ModalShell title="Delete Person" onClose={onClose}>
       <div className="space-y-3 text-xs">
         <p className="text-[#172B4D]">
-          Remove <strong>{participant.name}</strong> (
-          <span className="font-mono">{participant.key}</span>) from{' '}
+          Remove <strong>{participant.name}</strong> from{' '}
           <strong>{editionTitle}</strong>?
         </p>
         <p className="text-[#5E6C84]">

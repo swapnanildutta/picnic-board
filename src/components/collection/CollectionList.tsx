@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { ClipboardList } from 'lucide-react';
 import {
   CollectionStatus,
+  FoodPreference,
   Participant,
   PicnicEdition,
   STATUS_FLOW,
 } from '../../types/picnic';
-import { formatINR } from '../../utils/calculations';
+import { formatINR, resolveFoodPreference } from '../../utils/calculations';
 import { MealLogoButton, VegSymbol, VegToggleButton } from '../common/VegSymbol';
 
 interface CollectionListProps {
@@ -30,14 +31,24 @@ export function CollectionList({
   onRequestDeleteParticipant,
   onOpenBulkAdd,
 }: CollectionListProps) {
-  const [statusFilter, setStatusFilter] = useState<'all' | 'veg' | 'non_veg' | CollectionStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | FoodPreference | CollectionStatus>('all');
 
-  const vegCount = participants.filter((p) => p.isVeg).length;
-  const nonVegCount = participants.length - vegCount;
+  const vegCount = participants.filter((p) => resolveFoodPreference(p) === 'veg').length;
+  const chickenOnlyCount = participants.filter(
+    (p) => resolveFoodPreference(p) === 'chicken_only'
+  ).length;
+  const nonVegCount = participants.filter(
+    (p) => resolveFoodPreference(p) === 'non_veg'
+  ).length;
   const filtered = participants.filter((p) => {
     if (statusFilter === 'all') return true;
-    if (statusFilter === 'veg') return Boolean(p.isVeg);
-    if (statusFilter === 'non_veg') return !p.isVeg;
+    if (
+      statusFilter === 'veg' ||
+      statusFilter === 'chicken_only' ||
+      statusFilter === 'non_veg'
+    ) {
+      return resolveFoodPreference(p) === statusFilter;
+    }
     return p.status === statusFilter;
   });
 
@@ -82,8 +93,20 @@ export function CollectionList({
                 : 'bg-white border-[#DFE1E6] text-[#5E6C84]'
             }`}
           >
-            <VegSymbol isVeg={true} size="sm" />
+            <VegSymbol preference="veg" size="sm" />
             <span>Veg ({vegCount})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('chicken_only')}
+            className={`shrink-0 text-xs px-2.5 py-1.5 sm:py-1 rounded border cursor-pointer inline-flex items-center gap-1.5 ${
+              statusFilter === 'chicken_only'
+                ? 'bg-amber-50 text-amber-800 border-amber-300 font-semibold'
+                : 'bg-white border-[#DFE1E6] text-[#5E6C84]'
+            }`}
+          >
+            <VegSymbol preference="chicken_only" size="sm" />
+            <span>Chicken Only ({chickenOnlyCount})</span>
           </button>
           <button
             type="button"
@@ -94,7 +117,7 @@ export function CollectionList({
                 : 'bg-white border-[#DFE1E6] text-[#5E6C84]'
             }`}
           >
-            <VegSymbol isVeg={false} size="sm" />
+            <VegSymbol preference="non_veg" size="sm" />
             <span>Non-Veg ({nonVegCount})</span>
           </button>
         </div>
@@ -130,14 +153,14 @@ export function CollectionList({
                 <div>
                   <div className="font-semibold text-xs text-[#172B4D] flex items-center gap-1.5">
                     <MealLogoButton
-                      isVeg={Boolean(p.isVeg)}
+                      preference={resolveFoodPreference(p)}
                       disabled={!canEdit}
                       onToggle={() => onToggleVeg(p.id)}
                     />
                     <span>{p.name}</span>
                   </div>
-                  <div className="text-xs text-[#5E6C84] font-mono">
-                    {p.key} • {p.headcount} seat{p.headcount > 1 ? 's' : ''}
+                  <div className="text-xs text-[#5E6C84]">
+                    {p.headcount} seat{p.headcount > 1 ? 's' : ''}
                     {p.paymentMethod ? ` • ${p.paymentMethod}` : ''}
                   </div>
                 </div>
@@ -167,7 +190,7 @@ export function CollectionList({
                 <div className="flex items-center gap-1.5">
                   <VegToggleButton
                     compact
-                    isVeg={Boolean(p.isVeg)}
+                    preference={resolveFoodPreference(p)}
                     disabled={!canEdit}
                     onToggle={() => onToggleVeg(p.id)}
                   />
@@ -206,7 +229,6 @@ export function CollectionList({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-[#DFE1E6] bg-[#FAFBFC] text-[#5E6C84]">
-              <th className="py-2.5 px-3 font-semibold">Key</th>
               <th className="py-2.5 px-3 font-semibold">Name</th>
               <th className="py-2.5 px-3 font-semibold">Meal</th>
               <th className="py-2.5 px-3 font-semibold">Seats</th>
@@ -221,7 +243,7 @@ export function CollectionList({
           <tbody className="divide-y divide-[#EBECF0]">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={10} className="py-8 text-center text-[#5E6C84]">
+                <td colSpan={9} className="py-8 text-center text-[#5E6C84]">
                   No matching people found.
                 </td>
               </tr>
@@ -235,11 +257,10 @@ export function CollectionList({
                   onClick={() => onOpenParticipant(p.id)}
                   className="hover:bg-[#F4F5F7] transition-colors cursor-pointer"
                 >
-                  <td className="py-2 px-3 font-mono text-[#5E6C84]">{p.key}</td>
                   <td className="py-2 px-3 font-medium text-[#172B4D]">
                     <span className="inline-flex items-center gap-1.5">
                       <MealLogoButton
-                        isVeg={Boolean(p.isVeg)}
+                        preference={resolveFoodPreference(p)}
                         disabled={!canEdit}
                         onToggle={() => onToggleVeg(p.id)}
                       />
@@ -249,7 +270,7 @@ export function CollectionList({
                   <td className="py-2 px-3" onClick={(e) => e.stopPropagation()}>
                     <VegToggleButton
                       compact
-                      isVeg={Boolean(p.isVeg)}
+                      preference={resolveFoodPreference(p)}
                       disabled={!canEdit}
                       onToggle={() => onToggleVeg(p.id)}
                     />
