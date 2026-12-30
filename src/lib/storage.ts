@@ -439,6 +439,9 @@ export async function insertExpenseInSupabase(expense: ExpenseItem): Promise<voi
 export async function updateExpenseInSupabase(
   expenseId: string,
   patch: Partial<{
+    total_amount: number;
+    unit_cost: number;
+    mode: ExpenseMode;
     advance_paid: number;
     paid_by: string;
     notes: string | null;

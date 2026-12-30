@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check, Pencil } from 'lucide-react';
 import { formatINR, ResolvedExpense } from '../../utils/calculations';
 import { ModalShell } from './ModalShell';
 
@@ -7,7 +8,7 @@ interface EditExpenseAdvanceModalProps {
   onClose: () => void;
   onSave: (
     expenseId: string,
-    patch: { advancePaid: number; paidBy: string; notes: string }
+    patch: { advancePaid: number; paidBy: string; notes: string; totalCost?: number }
   ) => void;
 }
 
@@ -16,18 +17,25 @@ export function EditExpenseAdvanceModal({
   onClose,
   onSave,
 }: EditExpenseAdvanceModalProps) {
+  const [isEditingTotal, setIsEditingTotal] = useState(false);
+  const [totalAmountInput, setTotalAmountInput] = useState(
+    Math.round(expense.computedTotal * 100) / 100
+  );
   const [advancePaid, setAdvancePaid] = useState(expense.advancePaid);
   const [paidBy, setPaidBy] = useState(expense.paidBy || 'Common Pool');
   const [notes, setNotes] = useState(expense.notes || '');
 
-  const currentDue = Math.max(0, expense.computedTotal - advancePaid);
+  const effectiveTotal = Math.max(0, totalAmountInput);
+  const currentDue = Math.max(0, effectiveTotal - advancePaid);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const totalChanged = Math.abs(effectiveTotal - expense.computedTotal) > 0.001;
     onSave(expense.id, {
       advancePaid: Math.max(0, advancePaid),
       paidBy: paidBy.trim() || 'Common Pool',
       notes: notes.trim(),
+      ...(totalChanged ? { totalCost: effectiveTotal } : {}),
     });
     onClose();
   };
@@ -42,13 +50,65 @@ export function EditExpenseAdvanceModal({
         <div className="grid grid-cols-2 gap-3 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
           <div>
             <div className="text-[#5E6C84]">Total Expense Cost</div>
-            <div className="text-sm font-bold tabular-nums text-[#172B4D]">
-              {formatINR(expense.computedTotal)}
-            </div>
+            {isEditingTotal ? (
+              <div className="mt-1 flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  autoFocus
+                  aria-label="Total Expense Cost"
+                  value={totalAmountInput}
+                  onChange={(e) =>
+                    setTotalAmountInput(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      setIsEditingTotal(false);
+                    }
+                  }}
+                  className="w-28 bg-white border border-[#0052CC] rounded px-2 py-1 text-xs font-bold tabular-nums text-[#172B4D]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsEditingTotal(false)}
+                  title="Apply total amount"
+                  aria-label="Apply total amount"
+                  className="p-1 rounded bg-blue-50 text-[#0052CC] hover:bg-blue-100 border border-blue-200 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <span className="text-sm font-bold tabular-nums text-[#172B4D]">
+                  {formatINR(effectiveTotal)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingTotal(true)}
+                  title="Edit Total Expense Cost"
+                  aria-label="Edit Total Expense Cost"
+                  className="p-1 rounded text-[#5E6C84] hover:text-[#0052CC] hover:bg-[#EBECF0] cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            {expense.mode === 'per_person' &&
+              isEditingTotal &&
+              expense.computedQuantity > 0 && (
+                <div className="text-[11px] text-[#5E6C84] mt-1">
+                  Updates unit rate to{' '}
+                  {formatINR(effectiveTotal / expense.computedQuantity)} ×{' '}
+                  {expense.computedQuantity}
+                </div>
+              )}
           </div>
           <div className="text-right">
             <div className="text-[#5E6C84]">Remaining Due</div>
-            <div className="text-sm font-bold tabular-nums text-amber-700">
+            <div className="text-sm font-bold tabular-nums text-amber-700 mt-0.5">
               {formatINR(currentDue)}
             </div>
           </div>
@@ -60,14 +120,14 @@ export function EditExpenseAdvanceModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setAdvancePaid(Math.round(expense.computedTotal / 2))}
+                onClick={() => setAdvancePaid(Math.round(effectiveTotal / 2))}
                 className="text-xs text-[#0052CC] hover:underline cursor-pointer"
               >
                 50%
               </button>
               <button
                 type="button"
-                onClick={() => setAdvancePaid(Math.round(expense.computedTotal))}
+                onClick={() => setAdvancePaid(Math.round(effectiveTotal))}
                 className="text-xs text-emerald-700 font-medium hover:underline cursor-pointer"
               >
                 Full Paid

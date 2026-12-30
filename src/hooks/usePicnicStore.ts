@@ -31,6 +31,7 @@ import {
   buildMigratedParticipants,
   computeEditionMetrics,
   formatINR,
+  getActiveHeadcount,
   nextFoodPreference,
   resolveFoodPreference,
 } from '../utils/calculations';
@@ -653,12 +654,40 @@ export function usePicnicStore() {
 
   const updateExpenseAdvance = async (
     expenseId: string,
-    patch: { advancePaid: number; paidBy: string; notes: string }
+    patch: { advancePaid: number; paidBy: string; notes: string; totalCost?: number }
   ) => {
     if (!activeEdition || activeEdition.archived) return;
+    const target = activeEdition.expenses.find((x) => x.id === expenseId);
+    if (!target) return;
+
     const nextAdvance = Math.max(0, patch.advancePaid);
     const nextPaidBy = patch.paidBy.trim() || 'Common Pool';
     const nextNotes = patch.notes.trim();
+
+    let nextMode: ExpenseMode = target.mode;
+    let nextTotalAmount = target.totalAmount;
+    let nextUnitCost = target.unitCost;
+    let costChanged = false;
+
+    if (patch.totalCost !== undefined) {
+      const targetTotal = Math.max(0, patch.totalCost);
+      costChanged = true;
+      if (target.mode === 'aggregated') {
+        nextTotalAmount = targetTotal;
+      } else {
+        const qty =
+          target.quantityMode === 'custom'
+            ? Math.max(0, target.customQuantity)
+            : getActiveHeadcount(activeEdition);
+        if (qty > 0) {
+          nextUnitCost = Number((targetTotal / qty).toFixed(2));
+        } else {
+          nextMode = 'aggregated';
+          nextTotalAmount = targetTotal;
+          nextUnitCost = 0;
+        }
+      }
+    }
 
     updateLocal((prev) =>
       prev.map((ed) =>
@@ -670,6 +699,9 @@ export function usePicnicStore() {
                 x.id === expenseId
                   ? {
                       ...x,
+                      mode: nextMode,
+                      totalAmount: nextTotalAmount,
+                      unitCost: nextUnitCost,
                       advancePaid: nextAdvance,
                       paidBy: nextPaidBy,
                       notes: nextNotes,
@@ -683,6 +715,13 @@ export function usePicnicStore() {
     if (isSupabaseConfigured) {
       try {
         await updateExpenseInSupabase(expenseId, {
+          ...(costChanged
+            ? {
+                mode: nextMode,
+                total_amount: nextTotalAmount,
+                unit_cost: nextUnitCost,
+              }
+            : {}),
           advance_paid: nextAdvance,
           paid_by: nextPaidBy,
           notes: nextNotes || null,
