@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { PicnicEdition } from '../../types/picnic';
-import { formatFinalPaidListText, formatINR, resolveFoodPreference } from '../../utils/calculations';
+import {
+  compareAlphabetical,
+  formatFinalPaidListText,
+  formatINR,
+  resolveFoodPreference,
+} from '../../utils/calculations';
 import { VegSymbol } from '../common/VegSymbol';
 import { ModalShell } from './ModalShell';
 
@@ -16,7 +21,9 @@ export function FinalPaidListModal({ edition, onClose }: FinalPaidListModalProps
   const [showPhone, setShowPhone] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const allPaid = edition.participants.filter((p) => p.status === 'paid');
+  const allPaid = edition.participants
+    .filter((p) => p.status === 'paid')
+    .sort((a, b) => compareAlphabetical(a.name, b.name));
   const totalSeats = allPaid.reduce((sum, p) => sum + p.headcount, 0);
   const vegSeats = allPaid
     .filter((p) => resolveFoodPreference(p) === 'veg')

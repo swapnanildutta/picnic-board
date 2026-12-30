@@ -30,6 +30,11 @@ export function nextFoodPreference(current: FoodPreference): FoodPreference {
   return FOOD_PREFERENCE_ORDER[(idx + 1) % FOOD_PREFERENCE_ORDER.length];
 }
 
+/** Case-insensitive alphabetical comparator (with numeric awareness). */
+export function compareAlphabetical(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+}
+
 export type ExpensePaymentStatus = 'paid' | 'advance' | 'unpaid';
 
 export interface ResolvedExpense extends ExpenseItem {
@@ -248,7 +253,9 @@ export function formatFinalPaidListText(
   edition: PicnicEdition,
   options: { showSeats: boolean; showPhone: boolean }
 ): string {
-  const paid = edition.participants.filter((p) => p.status === 'paid');
+  const paid = edition.participants
+    .filter((p) => p.status === 'paid')
+    .sort((a, b) => compareAlphabetical(a.name, b.name));
   const totalSeats = paid.reduce((sum, p) => sum + Math.max(1, p.headcount || 1), 0);
   const lines = paid.map((p, idx) => {
     const pref = resolveFoodPreference(p);

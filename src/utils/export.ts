@@ -1,5 +1,5 @@
 import type { PicnicEdition } from '../types/picnic';
-import { computeEditionMetrics, resolveFoodPreference } from './calculations';
+import { compareAlphabetical, computeEditionMetrics, resolveFoodPreference } from './calculations';
 
 function escapeCSV(val: string | number | undefined | null): string {
   const str = String(val ?? '');
@@ -34,7 +34,9 @@ export function exportParticipantsCSV(edition: PicnicEdition) {
     'Payment Method',
     'Notes',
   ];
-  const rows = edition.participants.map((p) => {
+  const rows = [...edition.participants]
+    .sort((a, b) => compareAlphabetical(a.name, b.name))
+    .map((p) => {
     const expected = p.status === 'cancelled' ? 0 : p.headcount * edition.perHeadFee;
     const pref = resolveFoodPreference(p);
     const prefLabel =
@@ -78,7 +80,9 @@ export function exportExpensesCSV(edition: PicnicEdition) {
     'Paid By',
     'Notes',
   ];
-  const rows = metrics.resolvedExpenses.map((e) =>
+  const rows = [...metrics.resolvedExpenses]
+    .sort((a, b) => compareAlphabetical(a.title, b.title))
+    .map((e) =>
     [
       e.key,
       e.title,

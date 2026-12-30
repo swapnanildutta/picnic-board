@@ -20,7 +20,7 @@ import { NewEditionModal } from './components/modals/NewEditionModal';
 import { SummaryDashboard } from './components/summary/SummaryDashboard';
 import { usePicnicStore } from './hooks/usePicnicStore';
 import { ActiveTab, Participant } from './types/picnic';
-import { ResolvedExpense, formatINR } from './utils/calculations';
+import { ResolvedExpense, compareAlphabetical, formatINR } from './utils/calculations';
 
 type ModalState =
   | null
@@ -71,12 +71,14 @@ export function App() {
   const filteredParticipants = useMemo(() => {
     if (!edition) return [];
     const q = search.trim().toLowerCase();
-    if (!q) return edition.participants;
-    return edition.participants.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        (p.notes || '').toLowerCase().includes(q)
-    );
+    const list = !q
+      ? [...edition.participants]
+      : edition.participants.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            (p.notes || '').toLowerCase().includes(q)
+        );
+    return list.sort((a, b) => compareAlphabetical(a.name, b.name));
   }, [edition, search]);
 
   const drawerParticipant = useMemo(

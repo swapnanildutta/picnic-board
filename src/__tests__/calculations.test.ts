@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildMigratedParticipants,
+  compareAlphabetical,
   computeEditionMetrics,
   formatFinalPaidListText,
   formatINR,
@@ -87,5 +88,16 @@ describe('Picnic Board calculations', () => {
     expect(nextFoodPreference('non_veg')).toBe('chicken_only');
     expect(nextFoodPreference('chicken_only')).toBe('veg');
     expect(nextFoodPreference('veg')).toBe('non_veg');
+  });
+
+  it('sorts names alphabetically ignoring case', () => {
+    const sorted = ['vikram', 'Aarav', 'priya'].sort(compareAlphabetical);
+    expect(sorted).toEqual(['Aarav', 'priya', 'vikram']);
+
+    const ed2026 = createSeedEditions()[0];
+    ed2026.participants = [...ed2026.participants].reverse();
+    const txt = formatFinalPaidListText(ed2026, { showSeats: true, showPhone: false });
+    expect(txt.indexOf('Aarav Sharma')).toBeLessThan(txt.indexOf('Priya Nair'));
+    expect(txt.indexOf('Priya Nair')).toBeLessThan(txt.indexOf('Rohan & Family'));
   });
 });

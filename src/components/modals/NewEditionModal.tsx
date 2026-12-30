@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PicnicEdition } from '../../types/picnic';
-import { computeEditionMetrics } from '../../utils/calculations';
+import { compareAlphabetical, computeEditionMetrics } from '../../utils/calculations';
 import { ModalShell } from './ModalShell';
 
 interface NewEditionModalProps {
@@ -217,7 +217,9 @@ export function NewEditionModal({
 
                 {migrateMembers && sourceEdition.participants.length > 0 && (
                   <div className="max-h-32 overflow-y-auto divide-y divide-[#EBECF0] border border-[#DFE1E6] rounded bg-white px-2">
-                    {sourceEdition.participants.map((p) => (
+                    {[...sourceEdition.participants]
+                      .sort((a, b) => compareAlphabetical(a.name, b.name))
+                      .map((p) => (
                       <label
                         key={p.id}
                         className="flex items-center justify-between py-1.5 cursor-pointer gap-2"

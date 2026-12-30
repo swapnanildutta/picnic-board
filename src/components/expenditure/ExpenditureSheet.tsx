@@ -3,6 +3,7 @@ import { ExpenseMode, HeadcountBasis, PicnicEdition } from '../../types/picnic';
 import {
   EditionMetrics,
   ResolvedExpense,
+  compareAlphabetical,
   formatINR,
   formatSignedINR,
 } from '../../utils/calculations';
@@ -54,25 +55,27 @@ export function ExpenditureSheet({
 
   const dueExpenseCount = metrics.resolvedExpenses.filter((e) => e.balanceDue > 0).length;
   const q = search.trim().toLowerCase();
-  const filtered = metrics.resolvedExpenses.filter((exp) => {
-    if (modeFilter === 'has_due' && exp.balanceDue <= 0) return false;
-    if (
-      modeFilter !== 'all' &&
-      modeFilter !== 'has_due' &&
-      exp.mode !== modeFilter
-    ) {
-      return false;
-    }
-    if (
-      q &&
-      !exp.title.toLowerCase().includes(q) &&
-      !exp.category.toLowerCase().includes(q) &&
-      !exp.paidBy.toLowerCase().includes(q)
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const filtered = metrics.resolvedExpenses
+    .filter((exp) => {
+      if (modeFilter === 'has_due' && exp.balanceDue <= 0) return false;
+      if (
+        modeFilter !== 'all' &&
+        modeFilter !== 'has_due' &&
+        exp.mode !== modeFilter
+      ) {
+        return false;
+      }
+      if (
+        q &&
+        !exp.title.toLowerCase().includes(q) &&
+        !exp.category.toLowerCase().includes(q) &&
+        !exp.paidBy.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => compareAlphabetical(a.title, b.title));
 
   return (
     <div className="space-y-4">

@@ -1,5 +1,11 @@
 import { PicnicEdition, STATUS_FLOW } from '../../types/picnic';
-import { EditionMetrics, formatINR, formatSignedINR, resolveFoodPreference } from '../../utils/calculations';
+import {
+  EditionMetrics,
+  compareAlphabetical,
+  formatINR,
+  formatSignedINR,
+  resolveFoodPreference,
+} from '../../utils/calculations';
 import { VegSymbol } from '../common/VegSymbol';
 
 interface SummaryDashboardProps {
@@ -29,7 +35,12 @@ export function SummaryDashboard({
   });
 
   const feeDiff = edition.perHeadFee - metrics.costPerHead;
-  const paidParticipants = edition.participants.filter((p) => p.status === 'paid');
+  const paidParticipants = edition.participants
+    .filter((p) => p.status === 'paid')
+    .sort((a, b) => compareAlphabetical(a.name, b.name));
+  const sortedPaidByEntries = Array.from(paidByMap.entries()).sort((a, b) =>
+    compareAlphabetical(a[0], b[0])
+  );
   const paidVegSeats = paidParticipants
     .filter((p) => resolveFoodPreference(p) === 'veg')
     .reduce((sum, p) => sum + p.headcount, 0);
@@ -210,10 +221,10 @@ export function SummaryDashboard({
             <div className="font-semibold text-[#5E6C84] uppercase tracking-wider">
               Out-of-Pocket Expense Breakdown (Paid / Total)
             </div>
-            {Array.from(paidByMap.entries()).length === 0 ? (
+            {sortedPaidByEntries.length === 0 ? (
               <div className="text-[#5E6C84]">No expenses recorded yet.</div>
             ) : (
-              Array.from(paidByMap.entries()).map(([who, amt]) => (
+              sortedPaidByEntries.map(([who, amt]) => (
                 <div
                   key={who}
                   className="flex justify-between py-1 border-b border-[#EBECF0] last:border-0"
