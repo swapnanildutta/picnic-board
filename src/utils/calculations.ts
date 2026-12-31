@@ -1,4 +1,10 @@
-import type { ExpenseItem, FoodPreference, Participant, PicnicEdition } from '../types/picnic';
+import type {
+  ExpenseItem,
+  FoodPreference,
+  MealPlateBreakdown,
+  Participant,
+  PicnicEdition,
+} from '../types/picnic';
 
 export const FOOD_PREFERENCE_LABELS: Record<FoodPreference, string> = {
   non_veg: 'Non-Veg',
@@ -11,6 +17,52 @@ export const FOOD_PREFERENCE_ORDER: FoodPreference[] = [
   'chicken_only',
   'veg',
 ];
+
+export const DEFAULT_MEAL_PLATE_RATES: Record<FoodPreference, number> = {
+  non_veg: 590,
+  chicken_only: 490,
+  veg: 390,
+};
+
+export interface MealHeadcountBreakdown {
+  non_veg: number;
+  chicken_only: number;
+  veg: number;
+  total: number;
+}
+
+export interface ResolvedMealLine {
+  preference: FoodPreference;
+  label: string;
+  count: number;
+  rate: number;
+  subtotal: number;
+}
+
+export interface ResolvedMealBreakdown {
+  enabled: boolean;
+  quantityMode: 'auto_active' | 'custom';
+  lines: ResolvedMealLine[];
+  totalCount: number;
+  totalAmount: number;
+}
+
+export function resolveExpenseMealConfig(exp: ExpenseItem): MealPlateBreakdown | null {
+  if (exp.mealBreakdown !== undefined) {
+    return exp.mealBreakdown.enabled ? exp.mealBreakdown : null;
+  }
+  if (
+    exp.mode === 'per_person' &&
+    Math.round(Number(exp.unitCost) || 0) === DEFAULT_MEAL_PLATE_RATES.non_veg &&
+    /catering/i.test(exp.title)
+  ) {
+    return {
+      enabled: true,
+      rates: { ...DEFAULT_MEAL_PLATE_RATES },
+    };
+  }
+  return null;
+}
 
 export function resolveFoodPreference(
   p: Pick<Participant, 'foodPreference' | 'isVeg'>
@@ -44,10 +96,12 @@ export interface ResolvedExpense extends ExpenseItem {
   advancePaid: number;
   balanceDue: number;
   paymentStatus: ExpensePaymentStatus;
+  resolvedMealBreakdown?: ResolvedMealBreakdown;
 }
 
 export interface EditionMetrics {
   activeHeadcount: number;
+  activeMealBreakdown: MealHeadcountBreakdown;
   confirmedDueHeadcount: number;
   confirmedAndPaidHeadcount: number;
   paidHeadcount: number;
@@ -94,9 +148,32 @@ export function getActiveHeadcount(edition: PicnicEdition): number {
     .reduce((sum, p) => sum + Math.max(1, p.headcount || 1), 0);
 }
 
+/** Computes active headcount broken down by food preference. */
+export function getActiveMealBreakdown(edition: PicnicEdition): MealHeadcountBreakdown {
+  const counts: MealHeadcountBreakdown = {
+    non_veg: 0,
+    chicken_only: 0,
+    veg: 0,
+    total: 0,
+  };
+  for (const p of edition.participants) {
+    const isActive =
+      edition.headcountBasis === 'paid_only'
+        ? p.status === 'paid'
+        : p.status === 'confirmed' || p.status === 'paid';
+    if (!isActive) continue;
+    const seats = Math.max(1, p.headcount || 1);
+    const pref = resolveFoodPreference(p);
+    counts[pref] += seats;
+    counts.total += seats;
+  }
+  return counts;
+}
+
 /** Computes all financial and headcount metrics for an annual picnic edition. */
 export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
-  const activeHeadcount = getActiveHeadcount(edition);
+  const activeMealBreakdown = getActiveMealBreakdown(edition);
+  const activeHeadcount = activeMealBreakdown.total;
 
   const paidParticipants = edition.participants.filter((p) => p.status === 'paid');
   const paidEntriesCount = paidParticipants.length;
@@ -138,11 +215,43 @@ export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
     let computedTotal = 0;
     let computedQuantity = activeHeadcount;
     let perHeadShare = 0;
+    let resolvedMealBreakdown: ResolvedMealBreakdown | undefined;
+
+    const mealConfig = resolveExpenseMealConfig(exp);
 
     if (exp.mode === 'aggregated') {
       computedTotal = Math.max(0, Number(exp.totalAmount) || 0);
       aggregatedTotal += computedTotal;
       perHeadShare = activeHeadcount > 0 ? computedTotal / activeHeadcount : 0;
+    } else if (mealConfig) {
+      const lines: ResolvedMealLine[] = FOOD_PREFERENCE_ORDER.map((pref) => {
+        const rate = Math.max(
+          0,
+          Number(mealConfig.rates?.[pref] ?? DEFAULT_MEAL_PLATE_RATES[pref]) || 0
+        );
+        const count =
+          exp.quantityMode === 'custom' && mealConfig.customCounts
+            ? Math.max(0, Number(mealConfig.customCounts[pref]) || 0)
+            : activeMealBreakdown[pref];
+        return {
+          preference: pref,
+          label: FOOD_PREFERENCE_LABELS[pref],
+          count,
+          rate,
+          subtotal: count * rate,
+        };
+      });
+      computedQuantity = lines.reduce((sum, l) => sum + l.count, 0);
+      computedTotal = lines.reduce((sum, l) => sum + l.subtotal, 0);
+      perPersonTotal += computedTotal;
+      perHeadShare = computedQuantity > 0 ? computedTotal / computedQuantity : 0;
+      resolvedMealBreakdown = {
+        enabled: true,
+        quantityMode: exp.quantityMode,
+        lines,
+        totalCount: computedQuantity,
+        totalAmount: computedTotal,
+      };
     } else {
       const unit = Math.max(0, Number(exp.unitCost) || 0);
       computedQuantity =
@@ -174,6 +283,7 @@ export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
       advancePaid,
       balanceDue,
       paymentStatus,
+      resolvedMealBreakdown,
     };
   });
 
@@ -185,6 +295,7 @@ export function computeEditionMetrics(edition: PicnicEdition): EditionMetrics {
 
   return {
     activeHeadcount,
+    activeMealBreakdown,
     confirmedDueHeadcount,
     confirmedAndPaidHeadcount,
     paidHeadcount,

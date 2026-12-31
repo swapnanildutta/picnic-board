@@ -7,6 +7,7 @@ import {
   formatINR,
   formatSignedINR,
 } from '../../utils/calculations';
+import { VegSymbol } from '../common/VegSymbol';
 
 interface ExpenditureSheetProps {
   edition: PicnicEdition;
@@ -309,6 +310,37 @@ export function ExpenditureSheet({
               </div>
             </div>
 
+            {exp.resolvedMealBreakdown && (
+              <div className="bg-[#F4F5F7] border border-[#DFE1E6] rounded p-2 space-y-1 text-xs">
+                <div className="font-semibold text-[#5E6C84] flex justify-between">
+                  <span>Plate Denominations</span>
+                  <span className="tabular-nums">
+                    {exp.resolvedMealBreakdown.totalCount} plates{' '}
+                    {exp.resolvedMealBreakdown.quantityMode === 'auto_active'
+                      ? '(Auto)'
+                      : '(Custom)'}
+                  </span>
+                </div>
+                {exp.resolvedMealBreakdown.lines.map((line) => (
+                  <div
+                    key={line.preference}
+                    className="flex items-center justify-between gap-2 tabular-nums"
+                  >
+                    <span className="flex items-center gap-1.5 text-[#172B4D]">
+                      <VegSymbol preference={line.preference} size="sm" />
+                      <span>{line.label}</span>
+                    </span>
+                    <span className="text-[#5E6C84]">
+                      {line.count} × {formatINR(line.rate)} ={' '}
+                      <strong className="text-[#172B4D]">
+                        {formatINR(line.subtotal)}
+                      </strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {exp.notes && <div className="text-xs text-[#5E6C84]">{exp.notes}</div>}
 
             <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#EBECF0] text-xs">
@@ -320,13 +352,19 @@ export function ExpenditureSheet({
                       : 'bg-amber-50 text-amber-800 border-amber-300'
                   }`}
                 >
-                  {exp.mode === 'per_person' ? 'Per-Person' : 'Aggregated'}
+                  {exp.resolvedMealBreakdown
+                    ? 'Meal Plates'
+                    : exp.mode === 'per_person'
+                      ? 'Per-Person'
+                      : 'Aggregated'}
                 </span>
                 <PaymentStatusBadge status={exp.paymentStatus} />
                 <span className="text-[#5E6C84] tabular-nums">
-                  {exp.mode === 'per_person'
-                    ? `${formatINR(exp.unitCost)} × ${exp.computedQuantity}`
-                    : 'Lump sum'}
+                  {exp.resolvedMealBreakdown
+                    ? `${exp.computedQuantity} plates`
+                    : exp.mode === 'per_person'
+                      ? `${formatINR(exp.unitCost)} × ${exp.computedQuantity}`
+                      : 'Lump sum'}
                 </span>
               </div>
               {canEdit && (
@@ -411,24 +449,60 @@ export function ExpenditureSheet({
                     {exp.category}
                     {exp.notes ? ` • ${exp.notes}` : ''}
                   </div>
+                  {exp.resolvedMealBreakdown && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {exp.resolvedMealBreakdown.lines.map((line) => (
+                        <span
+                          key={line.preference}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FAFBFC] border border-[#DFE1E6] text-[11px] tabular-nums text-[#172B4D]"
+                        >
+                          <VegSymbol preference={line.preference} size="sm" />
+                          <span>
+                            {line.label}: {line.count} × {formatINR(line.rate)} ={' '}
+                            <strong>{formatINR(line.subtotal)}</strong>
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </td>
                 <td className="py-2.5 px-3">
                   <span
-                    className={`px-2 py-0.5 rounded border font-medium ${
+                    className={`px-2 py-0.5 rounded border font-medium whitespace-nowrap ${
                       exp.mode === 'per_person'
                         ? 'bg-blue-50 text-[#0052CC] border-blue-200'
                         : 'bg-amber-50 text-amber-800 border-amber-300'
                     }`}
                   >
-                    {exp.mode === 'per_person' ? 'Per-Person' : 'Aggregated'}
+                    {exp.resolvedMealBreakdown
+                      ? 'Meal Plates'
+                      : exp.mode === 'per_person'
+                        ? 'Per-Person'
+                        : 'Aggregated'}
                   </span>
                 </td>
                 <td className="py-2.5 px-3 text-right tabular-nums text-[#5E6C84]">
-                  {exp.mode === 'per_person'
-                    ? `${formatINR(exp.unitCost)} × ${exp.computedQuantity} ${
-                        exp.quantityMode === 'auto_active' ? '(Auto)' : '(Custom)'
-                      }`
-                    : 'Lump sum'}
+                  {exp.resolvedMealBreakdown ? (
+                    <div className="space-y-0.5">
+                      <div className="font-medium text-[#172B4D]">
+                        {exp.resolvedMealBreakdown.totalCount} plates{' '}
+                        {exp.resolvedMealBreakdown.quantityMode === 'auto_active'
+                          ? '(Auto)'
+                          : '(Custom)'}
+                      </div>
+                      <div className="text-[11px]">
+                        {exp.resolvedMealBreakdown.lines
+                          .map((l) => `${formatINR(l.rate)}×${l.count}`)
+                          .join(' / ')}
+                      </div>
+                    </div>
+                  ) : exp.mode === 'per_person' ? (
+                    `${formatINR(exp.unitCost)} × ${exp.computedQuantity} ${
+                      exp.quantityMode === 'auto_active' ? '(Auto)' : '(Custom)'
+                    }`
+                  ) : (
+                    'Lump sum'
+                  )}
                 </td>
                 <td className="py-2.5 px-3 text-right tabular-nums text-[#5E6C84]">
                   {formatINR(exp.perHeadShare)}

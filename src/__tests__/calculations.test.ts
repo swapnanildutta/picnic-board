@@ -100,4 +100,52 @@ describe('Picnic Board calculations', () => {
     expect(txt.indexOf('Aarav Sharma')).toBeLessThan(txt.indexOf('Priya Nair'));
     expect(txt.indexOf('Priya Nair')).toBeLessThan(txt.indexOf('Rohan & Family'));
   });
+
+  it('computes catering meal denominations for Non-Veg (590), Chicken Only (490), and Veg (390)', () => {
+    const ed2026 = createSeedEditions()[0];
+    // Mark Aarav (1 seat, paid) as chicken_only; Priya (1 seat, paid) is already veg;
+    // remaining active seats = 9 - 2 = 7 non_veg.
+    ed2026.participants[0].foodPreference = 'chicken_only';
+    // Replace Buffet Lunch Plate with legacy ₹590 Catering expense
+    ed2026.expenses = [
+      {
+        id: 'catering-1',
+        editionId: ed2026.id,
+        issueNumber: 1,
+        key: 'EXP-1',
+        title: 'Catering Lunch & Dinner',
+        category: 'Food & Drinks',
+        mode: 'per_person',
+        totalAmount: 0,
+        unitCost: 590,
+        quantityMode: 'auto_active',
+        customQuantity: 0,
+        advancePaid: 2000,
+        paidBy: 'Common Pool',
+      },
+    ];
+
+    const metrics = computeEditionMetrics(ed2026);
+    expect(metrics.activeMealBreakdown).toEqual({
+      non_veg: 7,
+      chicken_only: 1,
+      veg: 1,
+      total: 9,
+    });
+    // Expected total: 7*590 + 1*490 + 1*390 = 4130 + 490 + 390 = 5010
+    const catering = metrics.resolvedExpenses[0];
+    expect(catering.computedTotal).toBe(5010);
+    expect(catering.balanceDue).toBe(3010);
+    expect(catering.resolvedMealBreakdown?.lines).toEqual([
+      { preference: 'non_veg', label: 'Non-Veg', count: 7, rate: 590, subtotal: 4130 },
+      {
+        preference: 'chicken_only',
+        label: 'Chicken Only',
+        count: 1,
+        rate: 490,
+        subtotal: 490,
+      },
+      { preference: 'veg', label: 'Veg', count: 1, rate: 390, subtotal: 390 },
+    ]);
+  });
 });

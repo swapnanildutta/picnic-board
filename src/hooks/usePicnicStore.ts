@@ -21,6 +21,7 @@ import {
   ExpenseMode,
   FoodPreference,
   HeadcountBasis,
+  MealPlateBreakdown,
   Participant,
   PaymentMethod,
   PicnicEdition,
@@ -616,6 +617,7 @@ export function usePicnicStore() {
     quantityMode: 'auto_active' | 'custom';
     customQuantity: number;
     advancePaid: number;
+    mealBreakdown?: MealPlateBreakdown;
     paidBy: string;
     notes?: string;
   }) => {
@@ -636,6 +638,7 @@ export function usePicnicStore() {
       quantityMode: params.quantityMode,
       customQuantity: Math.max(0, params.customQuantity),
       advancePaid: Math.max(0, params.advancePaid),
+      ...(params.mealBreakdown ? { mealBreakdown: params.mealBreakdown } : {}),
       paidBy: params.paidBy.trim() || 'Common Pool',
       notes: params.notes?.trim() || '',
     };
@@ -654,7 +657,14 @@ export function usePicnicStore() {
 
   const updateExpenseAdvance = async (
     expenseId: string,
-    patch: { advancePaid: number; paidBy: string; notes: string; totalCost?: number }
+    patch: {
+      advancePaid: number;
+      paidBy: string;
+      notes: string;
+      totalCost?: number;
+      quantityMode?: 'auto_active' | 'custom';
+      mealBreakdown?: MealPlateBreakdown;
+    }
   ) => {
     if (!activeEdition || activeEdition.archived) return;
     const target = activeEdition.expenses.find((x) => x.id === expenseId);
@@ -667,17 +677,34 @@ export function usePicnicStore() {
     let nextMode: ExpenseMode = target.mode;
     let nextTotalAmount = target.totalAmount;
     let nextUnitCost = target.unitCost;
+    let nextQuantityMode = patch.quantityMode ?? target.quantityMode;
+    let nextCustomQuantity = target.customQuantity;
     let costChanged = false;
+    const nextMealBreakdown =
+      patch.mealBreakdown !== undefined ? patch.mealBreakdown : target.mealBreakdown;
 
-    if (patch.totalCost !== undefined) {
+    if (patch.mealBreakdown?.enabled) {
+      nextMode = 'per_person';
+      nextUnitCost = Math.max(0, Number(patch.mealBreakdown.rates.non_veg) || 0);
+      if (
+        nextQuantityMode === 'custom' &&
+        patch.mealBreakdown.customCounts
+      ) {
+        nextCustomQuantity =
+          (patch.mealBreakdown.customCounts.non_veg || 0) +
+          (patch.mealBreakdown.customCounts.chicken_only || 0) +
+          (patch.mealBreakdown.customCounts.veg || 0);
+      }
+      costChanged = true;
+    } else if (patch.totalCost !== undefined) {
       const targetTotal = Math.max(0, patch.totalCost);
       costChanged = true;
       if (target.mode === 'aggregated') {
         nextTotalAmount = targetTotal;
       } else {
         const qty =
-          target.quantityMode === 'custom'
-            ? Math.max(0, target.customQuantity)
+          nextQuantityMode === 'custom'
+            ? Math.max(0, nextCustomQuantity)
             : getActiveHeadcount(activeEdition);
         if (qty > 0) {
           nextUnitCost = Number((targetTotal / qty).toFixed(2));
@@ -702,6 +729,9 @@ export function usePicnicStore() {
                       mode: nextMode,
                       totalAmount: nextTotalAmount,
                       unitCost: nextUnitCost,
+                      quantityMode: nextQuantityMode,
+                      customQuantity: nextCustomQuantity,
+                      mealBreakdown: nextMealBreakdown,
                       advancePaid: nextAdvance,
                       paidBy: nextPaidBy,
                       notes: nextNotes,
@@ -720,14 +750,19 @@ export function usePicnicStore() {
                 mode: nextMode,
                 total_amount: nextTotalAmount,
                 unit_cost: nextUnitCost,
+                quantity_mode: nextQuantityMode,
+                custom_quantity: nextCustomQuantity,
               }
+            : {}),
+          ...(patch.mealBreakdown !== undefined
+            ? { meal_breakdown: patch.mealBreakdown }
             : {}),
           advance_paid: nextAdvance,
           paid_by: nextPaidBy,
           notes: nextNotes || null,
         });
       } catch (err) {
-        setSyncError(extractErrorMessage(err, 'Failed to update expense advance in Supabase'));
+        setSyncError(extractErrorMessage(err, 'Failed to update expense in Supabase'));
       }
     }
   };

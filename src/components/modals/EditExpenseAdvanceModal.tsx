@@ -1,22 +1,63 @@
 import { useState } from 'react';
 import { Check, Pencil } from 'lucide-react';
-import { formatINR, ResolvedExpense } from '../../utils/calculations';
+import { FoodPreference, MealPlateBreakdown } from '../../types/picnic';
+import {
+  DEFAULT_MEAL_PLATE_RATES,
+  FOOD_PREFERENCE_ORDER,
+  MealHeadcountBreakdown,
+  ResolvedExpense,
+  formatINR,
+  resolveExpenseMealConfig,
+} from '../../utils/calculations';
+import { MealPlateDenominationsEditor } from './MealPlateDenominationsEditor';
 import { ModalShell } from './ModalShell';
 
 interface EditExpenseAdvanceModalProps {
   expense: ResolvedExpense;
+  activeMealBreakdown?: MealHeadcountBreakdown;
   onClose: () => void;
   onSave: (
     expenseId: string,
-    patch: { advancePaid: number; paidBy: string; notes: string; totalCost?: number }
+    patch: {
+      advancePaid: number;
+      paidBy: string;
+      notes: string;
+      totalCost?: number;
+      quantityMode?: 'auto_active' | 'custom';
+      mealBreakdown?: MealPlateBreakdown;
+    }
   ) => void;
 }
 
 export function EditExpenseAdvanceModal({
   expense,
+  activeMealBreakdown = {
+    non_veg: expense.computedQuantity,
+    chicken_only: 0,
+    veg: 0,
+    total: expense.computedQuantity,
+  },
   onClose,
   onSave,
 }: EditExpenseAdvanceModalProps) {
+  const initialMealConfig = resolveExpenseMealConfig(expense);
+  const [useMealRates, setUseMealRates] = useState(Boolean(initialMealConfig?.enabled));
+  const [quantityMode, setQuantityMode] = useState<'auto_active' | 'custom'>(
+    expense.quantityMode
+  );
+  const [mealRates, setMealRates] = useState<Record<FoodPreference, number>>({
+    non_veg: initialMealConfig?.rates?.non_veg ?? DEFAULT_MEAL_PLATE_RATES.non_veg,
+    chicken_only:
+      initialMealConfig?.rates?.chicken_only ?? DEFAULT_MEAL_PLATE_RATES.chicken_only,
+    veg: initialMealConfig?.rates?.veg ?? DEFAULT_MEAL_PLATE_RATES.veg,
+  });
+  const [mealCounts, setMealCounts] = useState<Record<FoodPreference, number>>({
+    non_veg: initialMealConfig?.customCounts?.non_veg ?? activeMealBreakdown.non_veg,
+    chicken_only:
+      initialMealConfig?.customCounts?.chicken_only ?? activeMealBreakdown.chicken_only,
+    veg: initialMealConfig?.customCounts?.veg ?? activeMealBreakdown.veg,
+  });
+
   const [isEditingTotal, setIsEditingTotal] = useState(false);
   const [totalAmountInput, setTotalAmountInput] = useState(
     Math.round(expense.computedTotal * 100) / 100
@@ -25,17 +66,46 @@ export function EditExpenseAdvanceModal({
   const [paidBy, setPaidBy] = useState(expense.paidBy || 'Common Pool');
   const [notes, setNotes] = useState(expense.notes || '');
 
-  const effectiveTotal = Math.max(0, totalAmountInput);
+  const effectiveMealCounts =
+    quantityMode === 'custom' ? mealCounts : activeMealBreakdown;
+  const computedMealTotal = FOOD_PREFERENCE_ORDER.reduce(
+    (sum, pref) =>
+      sum +
+      Math.max(0, Number(effectiveMealCounts[pref]) || 0) *
+        Math.max(0, Number(mealRates[pref]) || 0),
+    0
+  );
+
+  const effectiveTotal = useMealRates
+    ? computedMealTotal
+    : Math.max(0, totalAmountInput);
   const currentDue = Math.max(0, effectiveTotal - advancePaid);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const totalChanged = Math.abs(effectiveTotal - expense.computedTotal) > 0.001;
+    const mealBreakdownPayload: MealPlateBreakdown | undefined = useMealRates
+      ? {
+          enabled: true,
+          rates: { ...mealRates },
+          ...(quantityMode === 'custom' ? { customCounts: { ...mealCounts } } : {}),
+        }
+      : initialMealConfig
+        ? {
+            enabled: false,
+            rates: { ...mealRates },
+          }
+        : undefined;
+
     onSave(expense.id, {
       advancePaid: Math.max(0, advancePaid),
       paidBy: paidBy.trim() || 'Common Pool',
       notes: notes.trim(),
-      ...(totalChanged ? { totalCost: effectiveTotal } : {}),
+      ...(totalChanged && !useMealRates ? { totalCost: effectiveTotal } : {}),
+      ...(useMealRates ? { quantityMode } : {}),
+      ...(mealBreakdownPayload !== undefined
+        ? { mealBreakdown: mealBreakdownPayload }
+        : {}),
     });
     onClose();
   };
@@ -50,7 +120,7 @@ export function EditExpenseAdvanceModal({
         <div className="grid grid-cols-2 gap-3 p-2.5 rounded bg-[#FAFBFC] border border-[#DFE1E6]">
           <div>
             <div className="text-[#5E6C84]">Total Expense Cost</div>
-            {isEditingTotal ? (
+            {isEditingTotal && !useMealRates ? (
               <div className="mt-1 flex items-center gap-1.5">
                 <input
                   type="number"
@@ -85,18 +155,21 @@ export function EditExpenseAdvanceModal({
                 <span className="text-sm font-bold tabular-nums text-[#172B4D]">
                   {formatINR(effectiveTotal)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingTotal(true)}
-                  title="Edit Total Expense Cost"
-                  aria-label="Edit Total Expense Cost"
-                  className="p-1 rounded text-[#5E6C84] hover:text-[#0052CC] hover:bg-[#EBECF0] cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
+                {!useMealRates && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingTotal(true)}
+                    title="Edit Total Expense Cost"
+                    aria-label="Edit Total Expense Cost"
+                    className="p-1 rounded text-[#5E6C84] hover:text-[#0052CC] hover:bg-[#EBECF0] cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             )}
-            {expense.mode === 'per_person' &&
+            {!useMealRates &&
+              expense.mode === 'per_person' &&
               isEditingTotal &&
               expense.computedQuantity > 0 && (
                 <div className="text-[11px] text-[#5E6C84] mt-1">
@@ -113,6 +186,43 @@ export function EditExpenseAdvanceModal({
             </div>
           </div>
         </div>
+
+        {expense.mode === 'per_person' && (
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-[#172B4D]">
+              <input
+                type="checkbox"
+                checked={useMealRates}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setUseMealRates(checked);
+                  if (checked) setIsEditingTotal(false);
+                  else setTotalAmountInput(computedMealTotal);
+                }}
+                className="accent-[#0052CC]"
+              />
+              <span>
+                Split by food preference (Non-Veg / Chicken Only / Veg plates)
+              </span>
+            </label>
+
+            {useMealRates && (
+              <MealPlateDenominationsEditor
+                rates={mealRates}
+                customCounts={mealCounts}
+                quantityMode={quantityMode}
+                activeMealBreakdown={activeMealBreakdown}
+                onChangeRate={(pref, val) =>
+                  setMealRates((prev) => ({ ...prev, [pref]: val }))
+                }
+                onChangeCount={(pref, val) =>
+                  setMealCounts((prev) => ({ ...prev, [pref]: val }))
+                }
+                onChangeQuantityMode={setQuantityMode}
+              />
+            )}
+          </div>
+        )}
 
         <div>
           <div className="flex items-center justify-between mb-1">
@@ -138,7 +248,6 @@ export function EditExpenseAdvanceModal({
             type="number"
             min={0}
             step="any"
-            autoFocus
             value={advancePaid}
             onChange={(e) => setAdvancePaid(Math.max(0, Number(e.target.value) || 0))}
             className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums font-semibold"

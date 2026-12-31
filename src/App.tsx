@@ -339,6 +339,7 @@ export function App() {
         <AddExpenseModal
           editionTitle={edition.title}
           activeHeadcount={metrics?.activeHeadcount ?? 0}
+          activeMealBreakdown={metrics?.activeMealBreakdown}
           onClose={() => setModal(null)}
           onSubmit={(data) =>
             store.addExpense({ editionId: edition.id, ...data })
@@ -349,6 +350,7 @@ export function App() {
       {modal?.type === 'edit_expense_advance' && edition && (
         <EditExpenseAdvanceModal
           expense={modal.expense}
+          activeMealBreakdown={metrics?.activeMealBreakdown}
           onClose={() => setModal(null)}
           onSave={store.updateExpenseAdvance}
         />

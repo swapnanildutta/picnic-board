@@ -6,6 +6,7 @@ import type {
   ExpenseMode,
   FoodPreference,
   HeadcountBasis,
+  MealPlateBreakdown,
   Participant,
   PaymentMethod,
   PicnicEdition,
@@ -13,14 +14,14 @@ import type {
 import { resolveFoodPreference } from '../utils/calculations';
 import { createSeedEditions } from '../utils/seedData';
 
-function isMissingFoodPrefColumnError(err: unknown): boolean {
+function isMissingColumnError(err: unknown, columnName: string): boolean {
   const msg =
     err instanceof Error
       ? err.message
       : typeof err === 'object' && err !== null && 'message' in err
         ? String((err as { message?: unknown }).message ?? '')
         : '';
-  return msg.includes('food_preference');
+  return msg.includes(columnName);
 }
 
 const LOCAL_STORAGE_KEY = 'picnic_board_editions_v1';
@@ -95,6 +96,7 @@ interface DbExpenseRow {
   quantity_mode: 'auto_active' | 'custom';
   custom_quantity: number | null;
   advance_paid?: number | string;
+  meal_breakdown?: MealPlateBreakdown | null;
   paid_by: string;
   expense_date: string | null;
   notes: string | null;
@@ -204,6 +206,7 @@ export async function fetchEditionsFromSupabase(): Promise<PicnicEdition[]> {
         quantityMode: x.quantity_mode,
         customQuantity: Number(x.custom_quantity) || 0,
         advancePaid: Number(x.advance_paid) || 0,
+        mealBreakdown: x.meal_breakdown ?? undefined,
         paidBy: x.paid_by,
         expenseDate: x.expense_date || undefined,
         notes: x.notes || '',
@@ -274,7 +277,7 @@ export async function createEditionInSupabase(edition: PicnicEdition, userId?: s
       const hasChickenOnly = edition.participants.some(
         (p) => resolveFoodPreference(p) === 'chicken_only'
       );
-      if (isMissingFoodPrefColumnError(pErr) && !hasChickenOnly) {
+      if (isMissingColumnError(pErr, 'food_preference') && !hasChickenOnly) {
         const { error: retryErr } = await supabase
           .from('participants')
           .insert(buildRows(false));
@@ -345,7 +348,7 @@ export async function insertParticipantsInSupabase(participants: Participant[]):
     const hasChickenOnly = participants.some(
       (p) => resolveFoodPreference(p) === 'chicken_only'
     );
-    if (isMissingFoodPrefColumnError(error) && !hasChickenOnly) {
+    if (isMissingColumnError(error, 'food_preference') && !hasChickenOnly) {
       const { error: retryErr } = await supabase
         .from('participants')
         .insert(buildRows(false));
@@ -388,7 +391,10 @@ export async function updateParticipantInSupabase(
   if (!supabase) return;
   const { error } = await supabase.from('participants').update(patch).eq('id', participantId);
   if (error) {
-    if (isMissingFoodPrefColumnError(error) && patch.food_preference !== 'chicken_only') {
+    if (
+      isMissingColumnError(error, 'food_preference') &&
+      patch.food_preference !== 'chicken_only'
+    ) {
       const fallbackPatch = { ...patch };
       delete fallbackPatch.food_preference;
       const { error: retryErr } = await supabase
@@ -417,7 +423,7 @@ export async function deleteParticipantInSupabase(participantId: string): Promis
 
 export async function insertExpenseInSupabase(expense: ExpenseItem): Promise<void> {
   if (!supabase) return;
-  const { error } = await supabase.from('expenses').insert({
+  const payload = {
     id: expense.id,
     edition_id: expense.editionId,
     issue_number: expense.issueNumber,
@@ -429,11 +435,23 @@ export async function insertExpenseInSupabase(expense: ExpenseItem): Promise<voi
     quantity_mode: expense.quantityMode,
     custom_quantity: expense.customQuantity,
     advance_paid: Math.max(0, Number(expense.advancePaid) || 0),
+    ...(expense.mealBreakdown ? { meal_breakdown: expense.mealBreakdown } : {}),
     paid_by: expense.paidBy,
     expense_date: expense.expenseDate || null,
     notes: expense.notes || null,
-  });
-  if (error) throw error;
+  };
+  const { error } = await supabase.from('expenses').insert(payload);
+  if (error) {
+    if (isMissingColumnError(error, 'meal_breakdown') && !expense.mealBreakdown?.enabled) {
+      const { meal_breakdown: _ignored, ...fallback } = payload as typeof payload & {
+        meal_breakdown?: MealPlateBreakdown;
+      };
+      const { error: retryErr } = await supabase.from('expenses').insert(fallback);
+      if (retryErr) throw retryErr;
+    } else {
+      throw error;
+    }
+  }
 }
 
 export async function updateExpenseInSupabase(
@@ -442,14 +460,31 @@ export async function updateExpenseInSupabase(
     total_amount: number;
     unit_cost: number;
     mode: ExpenseMode;
+    quantity_mode: 'auto_active' | 'custom';
+    custom_quantity: number | null;
     advance_paid: number;
+    meal_breakdown: MealPlateBreakdown | null;
     paid_by: string;
     notes: string | null;
   }>
 ): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.from('expenses').update(patch).eq('id', expenseId);
-  if (error) throw error;
+  if (error) {
+    if (
+      isMissingColumnError(error, 'meal_breakdown') &&
+      !patch.meal_breakdown?.enabled
+    ) {
+      const { meal_breakdown: _ignored, ...fallback } = patch;
+      const { error: retryErr } = await supabase
+        .from('expenses')
+        .update(fallback)
+        .eq('id', expenseId);
+      if (retryErr) throw retryErr;
+    } else {
+      throw error;
+    }
+  }
 }
 
 export async function deleteExpenseInSupabase(expenseId: string): Promise<void> {

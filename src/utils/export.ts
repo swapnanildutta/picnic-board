@@ -82,24 +82,34 @@ export function exportExpensesCSV(edition: PicnicEdition) {
   ];
   const rows = [...metrics.resolvedExpenses]
     .sort((a, b) => compareAlphabetical(a.title, b.title))
-    .map((e) =>
-    [
-      e.key,
-      e.title,
-      e.mode,
-      e.category,
-      e.mode === 'per_person' ? e.unitCost : '',
-      e.mode === 'per_person' ? e.computedQuantity : '',
-      Math.round(e.perHeadShare),
-      Math.round(e.computedTotal),
-      Math.round(e.advancePaid),
-      Math.round(e.balanceDue),
-      e.paidBy,
-      e.notes || '',
-    ]
-      .map(escapeCSV)
-      .join(',')
-  );
+    .map((e) => {
+      const mealSummary = e.resolvedMealBreakdown
+        ? e.resolvedMealBreakdown.lines
+            .map((l) => `${l.label}: ${l.count}×₹${l.rate}=₹${Math.round(l.subtotal)}`)
+            .join(' | ')
+        : '';
+      const combinedNotes = [mealSummary, e.notes || ''].filter(Boolean).join(' — ');
+      return [
+        e.key,
+        e.title,
+        e.resolvedMealBreakdown ? 'meal_plates' : e.mode,
+        e.category,
+        e.resolvedMealBreakdown
+          ? Math.round(e.perHeadShare)
+          : e.mode === 'per_person'
+            ? e.unitCost
+            : '',
+        e.resolvedMealBreakdown || e.mode === 'per_person' ? e.computedQuantity : '',
+        Math.round(e.perHeadShare),
+        Math.round(e.computedTotal),
+        Math.round(e.advancePaid),
+        Math.round(e.balanceDue),
+        e.paidBy,
+        combinedNotes,
+      ]
+        .map(escapeCSV)
+        .join(',');
+    });
   const summaryRows = [
     '',
     `Carry Forward,${edition.carryForwardAmount}`,

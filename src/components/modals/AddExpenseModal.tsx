@@ -3,12 +3,21 @@ import {
   EXPENSE_CATEGORIES,
   ExpenseCategory,
   ExpenseMode,
+  FoodPreference,
+  MealPlateBreakdown,
 } from '../../types/picnic';
+import {
+  DEFAULT_MEAL_PLATE_RATES,
+  FOOD_PREFERENCE_ORDER,
+  MealHeadcountBreakdown,
+} from '../../utils/calculations';
+import { MealPlateDenominationsEditor } from './MealPlateDenominationsEditor';
 import { ModalShell } from './ModalShell';
 
 interface AddExpenseModalProps {
   editionTitle: string;
   activeHeadcount: number;
+  activeMealBreakdown?: MealHeadcountBreakdown;
   onClose: () => void;
   onSubmit: (data: {
     title: string;
@@ -19,6 +28,7 @@ interface AddExpenseModalProps {
     quantityMode: 'auto_active' | 'custom';
     customQuantity: number;
     advancePaid: number;
+    mealBreakdown?: MealPlateBreakdown;
     paidBy: string;
     notes: string;
   }) => void;
@@ -27,6 +37,12 @@ interface AddExpenseModalProps {
 export function AddExpenseModal({
   editionTitle,
   activeHeadcount,
+  activeMealBreakdown = {
+    non_veg: activeHeadcount,
+    chicken_only: 0,
+    veg: 0,
+    total: activeHeadcount,
+  },
   onClose,
   onSubmit,
 }: AddExpenseModalProps) {
@@ -37,27 +53,60 @@ export function AddExpenseModal({
   const [quantityMode, setQuantityMode] = useState<'auto_active' | 'custom'>('auto_active');
   const [customQuantity, setCustomQuantity] = useState(10);
   const [totalAmount, setTotalAmount] = useState(5000);
+  const [useMealRates, setUseMealRates] = useState(false);
+  const [mealRates, setMealRates] = useState<Record<FoodPreference, number>>({
+    ...DEFAULT_MEAL_PLATE_RATES,
+  });
+  const [mealCounts, setMealCounts] = useState<Record<FoodPreference, number>>({
+    non_veg: activeMealBreakdown.non_veg,
+    chicken_only: activeMealBreakdown.chicken_only,
+    veg: activeMealBreakdown.veg,
+  });
   const [advancePaid, setAdvancePaid] = useState(0);
   const [paidBy, setPaidBy] = useState('Common Pool');
   const [notes, setNotes] = useState('');
 
+  const effectiveMealCounts =
+    quantityMode === 'custom' ? mealCounts : activeMealBreakdown;
+  const mealEstimatedTotal = FOOD_PREFERENCE_ORDER.reduce(
+    (sum, pref) =>
+      sum +
+      Math.max(0, Number(effectiveMealCounts[pref]) || 0) *
+        Math.max(0, Number(mealRates[pref]) || 0),
+    0
+  );
+
   const estimatedTotal =
     mode === 'aggregated'
       ? totalAmount
-      : unitCost * (quantityMode === 'custom' ? customQuantity : activeHeadcount);
+      : useMealRates
+        ? mealEstimatedTotal
+        : unitCost * (quantityMode === 'custom' ? customQuantity : activeHeadcount);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    const mealBreakdown: MealPlateBreakdown | undefined =
+      mode === 'per_person' && useMealRates
+        ? {
+            enabled: true,
+            rates: { ...mealRates },
+            ...(quantityMode === 'custom' ? { customCounts: { ...mealCounts } } : {}),
+          }
+        : undefined;
+    const customPlates =
+      mealCounts.non_veg + mealCounts.chicken_only + mealCounts.veg;
+
     onSubmit({
       title,
       category,
       mode,
       totalAmount,
-      unitCost,
+      unitCost: useMealRates ? mealRates.non_veg : unitCost,
       quantityMode,
-      customQuantity,
+      customQuantity: useMealRates && quantityMode === 'custom' ? customPlates : customQuantity,
       advancePaid,
+      mealBreakdown,
       paidBy,
       notes,
     });
@@ -109,52 +158,84 @@ export function AddExpenseModal({
         </div>
 
         {mode === 'per_person' ? (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[#5E6C84] mb-1">
-                  Unit Cost per Person (₹)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={unitCost}
-                  onChange={(e) => setUnitCost(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-[#5E6C84] mb-1">Quantity Basis</label>
-                <select
-                  value={quantityMode}
-                  onChange={(e) =>
-                    setQuantityMode(e.target.value as 'auto_active' | 'custom')
-                  }
-                  className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5"
-                >
-                  <option value="auto_active">
-                    Auto-sync Active ({activeHeadcount})
-                  </option>
-                  <option value="custom">Custom Count</option>
-                </select>
-              </div>
-            </div>
-            {quantityMode === 'custom' && (
-              <div>
-                <label className="block text-[#5E6C84] mb-1">Custom Quantity</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={customQuantity}
-                  onChange={(e) =>
-                    setCustomQuantity(Math.max(0, Number(e.target.value) || 0))
-                  }
-                  className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
-                />
-              </div>
+          <div className="space-y-3">
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-[#172B4D]">
+              <input
+                type="checkbox"
+                checked={useMealRates}
+                onChange={(e) => setUseMealRates(e.target.checked)}
+                className="accent-[#0052CC]"
+              />
+              <span>
+                Split by food preference (Non-Veg ₹590 / Chicken Only ₹490 / Veg ₹390)
+              </span>
+            </label>
+
+            {useMealRates ? (
+              <MealPlateDenominationsEditor
+                rates={mealRates}
+                customCounts={mealCounts}
+                quantityMode={quantityMode}
+                activeMealBreakdown={activeMealBreakdown}
+                onChangeRate={(pref, val) =>
+                  setMealRates((prev) => ({ ...prev, [pref]: val }))
+                }
+                onChangeCount={(pref, val) =>
+                  setMealCounts((prev) => ({ ...prev, [pref]: val }))
+                }
+                onChangeQuantityMode={setQuantityMode}
+              />
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[#5E6C84] mb-1">
+                      Unit Cost per Person (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={unitCost}
+                      onChange={(e) =>
+                        setUnitCost(Math.max(0, Number(e.target.value) || 0))
+                      }
+                      className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#5E6C84] mb-1">Quantity Basis</label>
+                    <select
+                      value={quantityMode}
+                      onChange={(e) =>
+                        setQuantityMode(e.target.value as 'auto_active' | 'custom')
+                      }
+                      className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5"
+                    >
+                      <option value="auto_active">
+                        Auto-sync Active ({activeHeadcount})
+                      </option>
+                      <option value="custom">Custom Count</option>
+                    </select>
+                  </div>
+                </div>
+                {quantityMode === 'custom' && (
+                  <div>
+                    <label className="block text-[#5E6C84] mb-1">Custom Quantity</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={customQuantity}
+                      onChange={(e) =>
+                        setCustomQuantity(Math.max(0, Number(e.target.value) || 0))
+                      }
+                      className="w-full bg-[#FAFBFC] border border-[#DFE1E6] rounded px-2.5 py-2 sm:py-1.5 tabular-nums"
+                    />
+                  </div>
+                )}
+              </>
             )}
-          </>
+          </div>
         ) : (
           <div>
             <label className="block text-[#5E6C84] mb-1">

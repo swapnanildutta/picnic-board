@@ -48,6 +48,12 @@ export interface Participant {
   logs: StatusLogEntry[];
 }
 
+export interface MealPlateBreakdown {
+  enabled: boolean;
+  rates: Record<FoodPreference, number>;
+  customCounts?: Record<FoodPreference, number>;
+}
+
 export interface ExpenseItem {
   id: string;
   editionId: string;
@@ -61,6 +67,7 @@ export interface ExpenseItem {
   quantityMode: 'auto_active' | 'custom';
   customQuantity: number;
   advancePaid?: number;
+  mealBreakdown?: MealPlateBreakdown;
   paidBy: string;
   expenseDate?: string;
   notes?: string;
